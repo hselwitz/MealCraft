@@ -27,7 +27,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     dietaryRestrictions: [],
     pantryStaples: [
         "salt", "black pepper", "olive oil", "vegetable oil",
-        "sugar", "all-purpose flour", "baking soda", "baking powder",
+        "sugar", "all-purpose flour", "baking soda", "baking powder", "water",
     ],
     preferStoreBought: true,
 };
@@ -43,13 +43,17 @@ export function useSettings() {
 
     const mutation = useMutation({
         mutationFn: settingsApi.update,
-        onSuccess: (updated) => qc.setQueryData(["settings"], updated),
+        onSuccess: (updated) => {
+            qc.setQueryData(["settings"], updated);
+            qc.invalidateQueries({queryKey: ["workflow"]});
+            qc.invalidateQueries({queryKey: ["prep-plan"]});
+            qc.invalidateQueries({queryKey: ["grocery"]});
+        },
     });
 
     const settings: AppSettings = data ? {...DEFAULT_SETTINGS, ...data} : DEFAULT_SETTINGS;
 
-    // Same [settings, setSettings] API as before — setSettings accepts value or updater fn
-    const setSettings = (updater: AppSettings | ((prev: AppSettings) => AppSettings)) => {
+    const setSettings = (updater: Partial<AppSettings> | ((prev: AppSettings) => AppSettings)) => {
         const next = typeof updater === "function" ? updater(settings) : updater;
         mutation.mutate(next);
     };

@@ -25,12 +25,12 @@ export function PrepDashboard() {
         generatePrep.mutate({planId: activePlan.id, window});
     };
 
-    const toggleTask = async (taskName: string) => {
+    const toggleTask = (taskName: string) => {
         if (!activePlan) return;
         const next = new Set(completedTasks);
         if (next.has(taskName)) next.delete(taskName);
         else next.add(taskName);
-        await patchPrep.mutateAsync({planId: activePlan.id, completedTasks: [...next]});
+        patchPrep.mutate({planId: activePlan.id, window, completedTasks: [...next]});
     };
 
     // Group tasks by batch_group

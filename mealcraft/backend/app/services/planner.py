@@ -1,5 +1,6 @@
 """Orchestrates LLM plan generation and persistence."""
 
+import asyncio
 import logging
 from datetime import date, datetime
 
@@ -12,6 +13,8 @@ from app.models.meal_plan import MealPlan, MealSlot
 from app.models.recipe import Recipe, RecipeStep
 
 logger = logging.getLogger(__name__)
+
+_MAX_CONCURRENT_RECIPES = 4
 
 # Hour (24h) after which a meal type is considered past and won't be regenerated
 _MEAL_CUTOFF_HOUR: dict[str, int] = {
@@ -92,21 +95,36 @@ class PlannerService:
         self.db.add(plan)
 
         total = len(fillable)
-        for i, slot_plan in enumerate(fillable, 1):
+        sem = asyncio.Semaphore(_MAX_CONCURRENT_RECIPES)
+
+        async def _gen_one(slot_plan):
             db_slot = slot_map[(slot_plan.date, slot_plan.meal_type)]
-            yield f"Generating recipe {i}/{total}: {slot_plan.meal_concept}..."
             constraints = {
                 "target_servings": float(db_slot.servings),
                 "calorie_target": _meal_calorie_target(plan.calorie_target, slot_plan.meal_type),
                 "dietary_restrictions": preferences.get("dietary_restrictions", []),
                 "prefer_store_bought": preferences.get("prefer_store_bought", True),
             }
-            recipe_out = await self.llm.generate_assembly_recipe(
-                slot_plan.meal_concept, constraints, batch_components
-            )
-            recipe = await self._save_recipe_output(recipe_out, slot_plan.meal_concept)
-            db_slot.recipe_id = recipe.id
-            self.db.add(db_slot)
+            async with sem:
+                recipe_out = await self.llm.generate_assembly_recipe(
+                    slot_plan.meal_concept, constraints, batch_components
+                )
+            return slot_plan, db_slot, recipe_out
+
+        tasks = [asyncio.create_task(_gen_one(sp)) for sp in fillable]
+        try:
+            for i, coro in enumerate(asyncio.as_completed(tasks), 1):
+                slot_plan, db_slot, recipe_out = await coro
+                yield f"Saving recipe {i}/{total}: {slot_plan.meal_concept}..."
+                recipe = await self._save_recipe_output(recipe_out, slot_plan.meal_concept)
+                db_slot.recipe_id = recipe.id
+                self.db.add(db_slot)
+        except Exception:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
 
         await self.db.flush()
         yield "__DONE__"

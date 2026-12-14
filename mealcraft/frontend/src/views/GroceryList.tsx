@@ -6,7 +6,6 @@ import {useState} from "react";
 import {CheckCircle2, ShoppingCart} from "lucide-react";
 import {GroceryListSkeleton} from "@/components/ui/skeleton";
 import {useCurrentGroceryList, useGenerateGroceryList, usePlans, useToggleGroceryItem} from "@/hooks/useApi";
-import {useSettings} from "@/hooks/useSettings";
 import {AmazonFreshModal} from "@/components/AmazonFreshModal";
 import type {GroceryItem, StoreSection} from "@/types";
 import {Button} from "@/components/ui/button";
@@ -28,7 +27,6 @@ const SECTION_ORDER: StoreSection[] = ["produce", "meat", "dairy", "bakery", "pa
 export function GroceryList() {
     const {window, valid} = usePlanningWindow();
     const {data: plans} = usePlans();
-    const [settings] = useSettings();
     const generateList = useGenerateGroceryList();
     const toggleItem = useToggleGroceryItem();
 
@@ -36,23 +34,19 @@ export function GroceryList() {
 
     const {data: groceryList, isLoading} = useCurrentGroceryList(valid ? activePlan?.id : undefined, window);
 
-    const handleGenerate = async () => {
+    const handleGenerate = () => {
         if (!activePlan) return;
-        generateList.mutate({
-            window,
-            planId: activePlan.id,
-            pantryStaples: settings.pantryStaples,
-            ingredientOverlap: settings.ingredientOverlap,
-        });
+        generateList.mutate({window, planId: activePlan.id});
     };
 
-    const handleToggle = async (item: GroceryItem) => {
+    const handleToggle = (item: GroceryItem) => {
         if (!groceryList?.id || !activePlan) return;
-        await toggleItem.mutateAsync({
+        toggleItem.mutate({
             listId: groceryList.id,
             itemId: item.id,
             checked: !item.checked,
             planId: activePlan.id,
+            window,
         });
     };
 
@@ -185,8 +179,13 @@ export function GroceryList() {
                                                         item.checked ? "line-through text-gray-400" : "text-gray-700",
                                                     ].join(" ")}
                                                 >
-                          {item.ingredient_name}
-                        </span>
+                                                    {item.ingredient_name}
+                                                    {item.notes && (
+                                                        <span className="ml-1.5 text-xs text-gray-400">
+                                                            ({item.notes})
+                                                        </span>
+                                                    )}
+                                                </span>
                                                 <span
                                                     className={[
                                                         "text-sm font-medium",

@@ -82,31 +82,3 @@ class MealPlanListItem(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
-
-
-class FeedbackCreate(BaseModel):
-    meal_slot_id: Optional[str] = None
-    recipe_id: str
-    rating: str
-    tags: Optional[list] = None
-    note: Optional[str] = None
-
-
-class FeedbackOut(BaseModel):
-    id: str
-    meal_slot_id: Optional[str] = None
-    recipe_id: str
-    rating: str
-    tags: Optional[list] = None
-    note: Optional[str] = None
-    created_at: datetime
-
-    model_config = {"from_attributes": True}
-
-
-class PrepPlanRequest(BaseModel):
-    dietary_restrictions: List[str] = []
-
-
-class PrepPlanPatch(BaseModel):
-    completed_tasks: List[str]

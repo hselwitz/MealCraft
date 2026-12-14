@@ -33,3 +33,7 @@ class CoordinatedPrep(PrepPlanOutput):
     shared_components: list[str]
     meal_finishes: list[MealFinish]
     grocery_ingredients: list[PrepIngredientOutput]
+
+
+class PrepProgressPatch(BaseModel):
+    completed_tasks: list[str]

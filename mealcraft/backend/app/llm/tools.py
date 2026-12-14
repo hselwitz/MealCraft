@@ -148,55 +148,6 @@ GENERATE_RECIPE_TOOL = {
     },
 }
 
-OPTIMIZE_PREP_PLAN_TOOL = {
-    "name": "optimize_prep_plan",
-    "description": (
-        "Create an optimized prep plan for cooking multiple recipes efficiently. "
-        "Group tasks into sessions and identify opportunities for batch cooking and parallel work."
-    ),
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "tasks": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "task_name": {"type": "string"},
-                        "duration_min": {"type": "integer"},
-                        "is_active": {"type": "boolean"},
-                        "batch_group": {"type": "string", "nullable": True},
-                        "depends_on": {"type": "array", "items": {"type": "string"}},
-                        "tip": {"type": "string", "nullable": True, "description": "A short, practical tip for this step — only include if genuinely non-obvious (e.g. technique, temperature, common mistake). Omit for self-explanatory tasks."},
-                        "ingredients": {
-                            "type": "array",
-                            "description": "Raw ingredients consumed by this task. Include for any task that uses food items. Omit for setup tasks (preheat oven, gather equipment).",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "ingredient_name": {"type": "string"},
-                                    "quantity": {"type": "number"},
-                                    "unit": {"type": "string"},
-                                },
-                                "required": ["ingredient_name", "quantity", "unit"],
-                            },
-                        },
-                    },
-                    "required": ["task_name", "duration_min", "is_active", "depends_on", "ingredients"],
-                },
-            },
-            "total_active_min": {"type": "integer"},
-            "total_passive_min": {"type": "integer"},
-            "recommended_sessions": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "e.g. ['Sunday 2h batch prep', 'Wednesday 30min dinner prep']",
-            },
-        },
-        "required": ["tasks", "total_active_min", "total_passive_min", "recommended_sessions"],
-    },
-}
-
 GENERATE_GROCERY_LIST_TOOL = {
     "name": "generate_grocery_list",
     "description": (

@@ -15,19 +15,9 @@ FROM python:3.12-slim AS backend-builder
 WORKDIR /build
 
 RUN pip install --upgrade pip
-COPY backend/pyproject.toml .
-RUN pip install --no-cache-dir \
-        fastapi>=0.115 \
-        "uvicorn[standard]>=0.30" \
-        "sqlalchemy[asyncio]>=2.0" \
-        "aiosqlite>=0.20" \
-        "alembic>=1.13" \
-        "pydantic>=2.0" \
-        "pydantic-settings>=2.0" \
-        "httpx>=0.27" \
-        "jinja2>=3.1" \
-        "rapidfuzz>=3.0" \
-        "python-multipart>=0.0.9"
+COPY backend/pyproject.toml ./
+COPY backend/app/ ./app/
+RUN pip install --no-cache-dir .
 
 # Stage 3: Runtime
 FROM python:3.12-slim AS runtime

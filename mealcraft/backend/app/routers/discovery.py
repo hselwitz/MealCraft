@@ -63,6 +63,14 @@ async def update_meal(meal_id: str, body: RepertoireUpdate, db: AsyncSession = D
     return meal
 
 
+@router.delete("/repertoire/{meal_id}", status_code=204)
+async def delete_meal(meal_id: str, db: AsyncSession = Depends(get_db)):
+    meal = await db.get(RepertoireMeal, meal_id)
+    if not meal:
+        raise HTTPException(404, "Meal not found.")
+    await db.delete(meal)
+
+
 @router.put("/repertoire/recipes/{recipe_id}", response_model=RepertoireOut)
 async def update_recipe_memory(recipe_id: str, body: RepertoireUpdate, db: AsyncSession = Depends(get_db)):
     recipe = await db.get(Recipe, recipe_id)
@@ -117,15 +125,42 @@ async def cook_idea(body: DinnerRecipeRequest, db: AsyncSession = Depends(get_db
         "suggested_extra_ingredients": body.idea.extra_ingredients,
     }
     concept = f"{body.idea.title}: {body.idea.description}. {body.idea.familiar_connection}"
-    try:
-        output = await llm.generate_recipe(concept, constraints)
-    except ValueError as error:
-        raise HTTPException(502, str(error)) from error
-    active_steps = [step for step in output.steps if step.is_active]
-    if not output.steps or not output.ingredients or any(step.duration_min is None for step in active_steps):
-        raise HTTPException(502, "The recipe was incomplete. Please try again.")
-    active = sum(step.duration_min for step in active_steps)
-    if active > body.max_active_min:
-        raise HTTPException(502, "This recipe exceeded your hands-on budget. Please try another idea.")
+    output = None
+    last_error = "The recipe was incomplete. Please try again."
+    for attempt in range(2):
+        try:
+            candidate = await llm.generate_recipe(concept, constraints)
+        except ValueError as error:
+            raise HTTPException(502, str(error)) from error
+        active_steps = [step for step in candidate.steps if step.is_active]
+        if not candidate.steps or not candidate.ingredients or any(step.duration_min is None for step in active_steps):
+            last_error = "The recipe was incomplete. Please try again."
+            if attempt == 0:
+                constraints = {
+                    **constraints,
+                    "validation_feedback": (
+                        "Previous attempt was incomplete: include ingredients, steps, "
+                        "and a numeric duration_min for every active step."
+                    ),
+                }
+                continue
+            raise HTTPException(502, last_error)
+        active = sum(step.duration_min for step in active_steps)
+        if active > body.max_active_min:
+            last_error = "This recipe exceeded your hands-on budget. Please try another idea."
+            if attempt == 0:
+                constraints = {
+                    **constraints,
+                    "validation_feedback": (
+                        f"Previous attempt had {active} active minutes, exceeding the "
+                        f"{body.max_active_min}-minute hands-on budget. Simplify active steps to fit within {body.max_active_min} minutes."
+                    ),
+                }
+                continue
+            raise HTTPException(502, last_error)
+        output = candidate
+        break
+    if output is None:
+        raise HTTPException(502, last_error)
     recipe = await PlannerService(db, llm)._save_recipe_output(output, concept)
     return _recipe_to_out(await _load_recipe(recipe.id, db))

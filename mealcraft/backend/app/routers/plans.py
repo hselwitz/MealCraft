@@ -2,33 +2,28 @@
 
 import json
 import logging
-from datetime import date
 from typing import Optional
 
-from app.db import get_db
-from app.llm.client import get_llm_client, LLMClient
-from app.models.grocery import GroceryList, GroceryItem
-from app.models.meal_plan import MealPlan, MealSlot
-from app.models.prep_plan import PrepPlanRecord
-from app.models.recipe import Recipe
-from app.schemas.plan import (
-    MealPlanCreate,
-    MealPlanUpdate,
-    MealPlanOut,
-    MealSlotOut,
-    MealSlotUpdate,
-    MealPlanListItem,
-    PrepPlanPatch,
-    PrepPlanRequest,
-    SlotConfig,
-)
-from app.services.grocery import GroceryService
-from app.services.planner import PlannerService
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select, desc
+from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
+from app.db import get_db
+from app.llm.client import LLMClient, get_llm_client
+from app.models.meal_plan import MealPlan, MealSlot
+from app.routers.discovery import user_settings
+from app.schemas.plan import (
+    MealPlanCreate,
+    MealPlanListItem,
+    MealPlanOut,
+    MealPlanUpdate,
+    MealSlotOut,
+    MealSlotUpdate,
+    SlotConfig,
+)
+from app.services.planner import PlannerService
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 logger = logging.getLogger(__name__)
@@ -175,13 +170,13 @@ async def update_slot(
     if not slot:
         raise HTTPException(status_code=404, detail="Slot not found")
 
-    if body.status is not None:
+    if "status" in body.model_fields_set and body.status is not None:
         slot.status = body.status
-    if body.recipe_id is not None:
+    if "recipe_id" in body.model_fields_set:
         slot.recipe_id = body.recipe_id
-    if body.servings is not None:
+    if "servings" in body.model_fields_set and body.servings is not None:
         slot.servings = body.servings
-    if body.notes is not None:
+    if "notes" in body.model_fields_set:
         slot.notes = body.notes
 
     db.add(slot)
@@ -215,8 +210,16 @@ async def regenerate_slot(
     if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
 
+    prefs = await user_settings(db)
     planner = PlannerService(db, llm)
-    recipe = await planner.regenerate_slot_recipe(slot, plan, {})
+    await planner.regenerate_slot_recipe(
+        slot,
+        plan,
+        {
+            "max_difficulty": prefs.get("maxDifficulty", "medium"),
+            "dietary_restrictions": prefs.get("dietaryRestrictions", []),
+        },
+    )
 
     result = await db.execute(
         select(MealSlot).where(MealSlot.id == slot_id).options(selectinload(MealSlot.recipe))
@@ -251,6 +254,7 @@ async def generate_plan(
                     yield f"data: {json.dumps({'message': msg})}\n\n"
         except Exception as e:
             logger.exception("Plan generation failed")
+            await db.rollback()
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
         finally:
             yield "data: [DONE]\n\n"
@@ -260,167 +264,3 @@ async def generate_plan(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
-
-
-@router.post("/{plan_id}/prep-plan")
-async def generate_prep_plan(
-    plan_id: str,
-    body: PrepPlanRequest,
-    db: AsyncSession = Depends(get_db),
-    llm: LLMClient = Depends(get_llm_client),
-):
-    plan = await _load_plan_with_slots(plan_id, db)
-
-    if not plan.batch_components:
-        raise HTTPException(status_code=400, detail="No batch components found — generate a plan first")
-
-    # Servings: average across planned slots, defaulting to plan calorie_target household size
-    planned_slots = [s for s in plan.slots if s.status == "planned"]
-    servings = round(
-        sum(float(s.servings) for s in planned_slots) / len(planned_slots)
-    ) if planned_slots else 2
-
-    scheduled_dates = sorted({str(s.date) for s in planned_slots})
-    first_meal_date = scheduled_dates[0] if scheduled_dates else str(date.today())
-    last_meal_date = scheduled_dates[-1] if scheduled_dates else first_meal_date
-
-    prep_plan = await llm.optimize_prep_plan(
-        batch_components=plan.batch_components,
-        servings=servings,
-        first_meal_date=first_meal_date,
-        last_meal_date=last_meal_date,
-        dietary_restrictions=body.dietary_restrictions,
-    )
-
-    # Persist — replace any existing prep plan for this plan
-    existing = await db.execute(
-        select(PrepPlanRecord).where(PrepPlanRecord.meal_plan_id == plan_id)
-    )
-    for old in existing.scalars().all():
-        await db.delete(old)
-
-    data = prep_plan.model_dump()
-    data["completed_tasks"] = []
-    record = PrepPlanRecord(meal_plan_id=plan_id, data=data)
-    db.add(record)
-    await db.flush()
-
-    return data
-
-
-@router.get("/{plan_id}/prep-plan/current")
-async def get_current_prep_plan(
-    plan_id: str,
-    db: AsyncSession = Depends(get_db),
-):
-    result = await db.execute(
-        select(PrepPlanRecord)
-        .where(PrepPlanRecord.meal_plan_id == plan_id)
-        .order_by(desc(PrepPlanRecord.created_at))
-        .limit(1)
-    )
-    record = result.scalar_one_or_none()
-    if not record:
-        raise HTTPException(status_code=404, detail="No prep plan found for this plan")
-    return record.data
-
-
-@router.patch("/{plan_id}/prep-plan/current")
-async def patch_current_prep_plan(
-    plan_id: str,
-    body: PrepPlanPatch,
-    db: AsyncSession = Depends(get_db),
-):
-    result = await db.execute(
-        select(PrepPlanRecord)
-        .where(PrepPlanRecord.meal_plan_id == plan_id)
-        .order_by(desc(PrepPlanRecord.created_at))
-        .limit(1)
-    )
-    record = result.scalar_one_or_none()
-    if not record:
-        raise HTTPException(status_code=404, detail="No prep plan found for this plan")
-    updated = dict(record.data)
-    updated["completed_tasks"] = body.completed_tasks
-    record.data = updated
-    await db.flush()
-    return record.data
-
-
-@router.get("/{plan_id}/grocery-list/current")
-async def get_current_grocery_list(
-    plan_id: str,
-    db: AsyncSession = Depends(get_db),
-):
-    result = await db.execute(
-        select(GroceryList)
-        .where(GroceryList.meal_plan_id == plan_id)
-        .order_by(desc(GroceryList.generated_at))
-        .limit(1)
-    )
-    grocery_list = result.scalar_one_or_none()
-    if not grocery_list:
-        raise HTTPException(status_code=404, detail="No grocery list found for this plan")
-
-    items_result = await db.execute(
-        select(GroceryItem)
-        .where(GroceryItem.grocery_list_id == grocery_list.id)
-        .options(selectinload(GroceryItem.ingredient))
-    )
-    items = items_result.scalars().all()
-
-    return {
-        "id": grocery_list.id,
-        "meal_plan_id": grocery_list.meal_plan_id,
-        "items": [
-            {
-                "id": item.id,
-                "ingredient_name": item.ingredient.canonical_name if item.ingredient else "",
-                "quantity": float(item.quantity),
-                "unit": item.unit,
-                "store_section": item.store_section,
-                "checked": item.checked,
-            }
-            for item in items
-        ],
-    }
-
-
-@router.post("/{plan_id}/grocery-list")
-async def generate_grocery_list(
-    plan_id: str,
-    body: dict = {},
-    db: AsyncSession = Depends(get_db),
-    llm: LLMClient = Depends(get_llm_client),
-):
-    plan_result = await db.execute(select(MealPlan).where(MealPlan.id == plan_id))
-    plan = plan_result.scalar_one_or_none()
-    if not plan:
-        raise HTTPException(status_code=404, detail="Plan not found")
-
-    pantry_staples = body.get("pantry_staples") or None
-    ingredient_overlap = body.get("ingredient_overlap", "medium")
-
-    # Extract structured ingredients from the prep plan (source of truth for batch cooking)
-    prep_plan_ingredients: list[dict] = []
-    prep_result = await db.execute(
-        select(PrepPlanRecord)
-        .where(PrepPlanRecord.meal_plan_id == plan_id)
-        .order_by(desc(PrepPlanRecord.created_at))
-        .limit(1)
-    )
-    prep_record = prep_result.scalar_one_or_none()
-    if prep_record and prep_record.data:
-        for task in prep_record.data.get("tasks", []):
-            for ing in task.get("ingredients", []):
-                prep_plan_ingredients.append(ing)
-
-    grocery_svc = GroceryService(db, llm)
-    grocery_list = await grocery_svc.generate_for_plan(
-        plan_id,
-        pantry_staples=pantry_staples,
-        ingredient_overlap=ingredient_overlap,
-        prep_plan_ingredients=prep_plan_ingredients or None,
-    )
-
-    return {"grocery_list_id": grocery_list.id, "status": "generated"}

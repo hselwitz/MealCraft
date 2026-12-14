@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from app.db import Base
-from sqlalchemy import VARCHAR, TIMESTAMP, Enum as SAEnum, ForeignKey, Numeric, Boolean, JSON
+from sqlalchemy import VARCHAR, TIMESTAMP, Enum as SAEnum, ForeignKey, Numeric, Boolean, JSON, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -55,6 +55,7 @@ class GroceryItem(Base):
         default="other",
     )
     checked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     grocery_list: Mapped["GroceryList"] = relationship("GroceryList", back_populates="items")
     ingredient: Mapped["Ingredient"] = relationship("Ingredient", back_populates="grocery_items")

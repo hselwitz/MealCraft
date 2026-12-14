@@ -136,9 +136,27 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
     async def test_custom_meal_needs_no_recipe(self):
         response = self.http.post("/api/repertoire", json={"title": "My rice bowl", "notes": "Microwave rice and frozen vegetables"})
         self.assertEqual(response.status_code, 201)
+        meal_id = response.json()["id"]
         self.assertIsNone(response.json()["recipe_id"])
         self.assertTrue(response.json()["familiar"])
         self.assertEqual(self.http.post("/api/repertoire", json={"title": "   "}).status_code, 422)
+        self.assertEqual(self.http.delete(f"/api/repertoire/{meal_id}").status_code, 204)
+        self.assertEqual(self.http.delete(f"/api/repertoire/{meal_id}").status_code, 404)
+
+    async def test_over_budget_recipe_recovers_on_retry(self):
+        calls = 0
+        async def retrying_generate(concept, constraints):
+            nonlocal calls
+            calls += 1
+            out = RecipeOutput.model_validate(RECIPE)
+            if calls == 1:
+                out.steps[0].duration_min = 30
+            return out
+        self.llm.generate_recipe = retrying_generate
+        response = self.http.post("/api/discover/recipe", json={"idea": IDEA, "max_active_min": 10})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(calls, 2)
+        self.assertEqual(response.json()["active_time_min"], 5)
 
     async def test_invalid_selection_and_limits(self):
         self.assertEqual(self.http.post("/api/discover/ideas", json={"familiar_meal_id": "missing"}).status_code, 404)

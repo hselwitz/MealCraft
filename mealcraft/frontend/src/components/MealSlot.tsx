@@ -68,7 +68,7 @@ export function MealSlotCard({
                         </p>
                     </div>
                     <div className="flex items-center gap-1 mt-1 text-gray-500">
-                        <span>{slot.recipe.prep_time_min + slot.recipe.cook_time_min}min</span>
+                        <span>{slot.recipe.total_time_min}min</span>
                         {slot.recipe.calories_per_serving && (
                             <span>• {slot.recipe.calories_per_serving} cal</span>
                         )}

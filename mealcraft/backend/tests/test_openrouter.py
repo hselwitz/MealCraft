@@ -43,10 +43,22 @@ class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_all_generation_tasks_use_openrouter_tools(self):
+        from app.schemas.workflow import PlanningWindow
+        from datetime import date
+
         outputs = {
             "generate_recipe": RECIPE,
             "create_weekly_plan": {"meal_slots": [], "estimated_total_active_min": 0, "notes": ""},
-            "optimize_prep_plan": {"tasks": [], "total_active_min": 0, "total_passive_min": 0},
+            "coordinate_meals": {
+                "tasks": [{"task_name": "Cook rice", "duration_min": 5, "is_active": True}],
+                "total_active_min": 5,
+                "total_passive_min": 20,
+                "session_elapsed_min": 25,
+                "shared_components": ["rice"],
+                "recommended_sessions": ["One session"],
+                "meal_finishes": [{"recipe_id": "r1", "title": "Bowl", "instructions": "Serve", "active_min": 2}],
+                "grocery_ingredients": [{"ingredient_name": "rice", "quantity": 2, "unit": "cup"}],
+            },
             "generate_grocery_list": {"items": []},
             "suggest_leftover_use": {"suggestions": ["Try a new sauce"]},
         }
@@ -69,7 +81,11 @@ class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
         assembly = await self.client.generate_assembly_recipe("Bowl", {}, ["rice"])
         self.assertIn("batch-assembly", assembly.tags)
         await self.client.generate_weekly_plan({}, {}, [], [])
-        await self.client.optimize_prep_plan(["rice"], 2, "2026-10-08", "2026-10-10")
+        await self.client.coordinate_meals(
+            [{"recipe_id": "r1", "title": "Bowl", "servings": 2, "ingredients": [], "steps": []}],
+            {"dietaryRestrictions": []},
+            PlanningWindow(start_date=date(2026, 10, 8), end_date=date(2026, 10, 10)),
+        )
         await self.client.generate_grocery_list([], [], [])
         await self.client.suggest_leftover_use([], [])
         self.assertEqual(len(seen), 6)
@@ -169,6 +185,44 @@ class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "expected"):
             _extract_tool_input(completion("wrong_tool", {}), "generate_recipe")
 
+    async def test_canonicalize_ingredient_preserves_distinct_items(self):
+        existing = ["rice", "garlic", "oil", "green bell pepper", "chicken breast", "tomato"]
+        self.assertEqual(await self.client.canonicalize_ingredient("brown rice", existing), "brown rice")
+        self.assertEqual(await self.client.canonicalize_ingredient("garlic powder", existing), "garlic powder")
+        self.assertEqual(await self.client.canonicalize_ingredient("olive oil", existing), "olive oil")
+        self.assertEqual(await self.client.canonicalize_ingredient("red bell pepper", existing), "red bell pepper")
+        # True variants and plurals still match
+        self.assertEqual(await self.client.canonicalize_ingredient("Chicken Breasts", existing), "chicken breast")
+        self.assertEqual(await self.client.canonicalize_ingredient("tomatoes, diced", existing), "tomato")
+        self.assertEqual(await self.client.canonicalize_ingredient("Garlic (minced)", existing), "garlic")
+
+    async def test_coordinate_meals_retries_once_on_invalid_dependencies(self):
+        from app.schemas.workflow import PlanningWindow
+        from datetime import date
+
+        calls = []
+        valid = {
+            "tasks": [{"task_name": "Cook rice", "duration_min": 5, "is_active": True, "depends_on": []}],
+            "total_active_min": 5, "total_passive_min": 20, "session_elapsed_min": 25,
+            "shared_components": ["rice"], "recommended_sessions": ["One session"],
+            "meal_finishes": [{"recipe_id": "r1", "title": "Bowl", "instructions": "Serve", "active_min": 2}],
+            "grocery_ingredients": [{"ingredient_name": "rice", "quantity": 2, "unit": "cup"}],
+        }
+        invalid = {**valid, "tasks": [{"task_name": "Cook rice", "duration_min": 5, "is_active": True, "depends_on": ["nonexistent"]}]}
+
+        def handle(request):
+            calls.append(json.loads(request.content))
+            return httpx.Response(200, json=completion("coordinate_meals", invalid if len(calls) == 1 else valid))
+
+        self.transport(handle)
+        result = await self.client.coordinate_meals(
+            [{"recipe_id": "r1", "title": "Bowl", "servings": 2, "ingredients": [], "steps": []}],
+            {"dietaryRestrictions": []},
+            PlanningWindow(start_date=date(2026, 10, 8), end_date=date(2026, 10, 10)),
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result.tasks[0].task_name, "Cook rice")
+
 
 class SettingsTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -237,7 +291,14 @@ class SettingsTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Settings", error.exception.detail)
 
     async def test_invalid_configuration_rejected(self):
-        for body in [{"openRouterModel": ""}, {"openRouterModel": "no-provider"}, {"openRouterApiKey": 123}]:
+        for body in [
+            {"openRouterModel": ""},
+            {"openRouterModel": "no-provider"},
+            {"openRouterApiKey": 123},
+            {"maxDifficulty": "impossible"},
+            {"defaultServings": 0},
+            {"calorieTarget": 100},
+        ]:
             self.assertEqual(self.http.put("/api/settings", json=body).status_code, 422)
 
     async def test_recipe_stream_returns_error_event_and_done(self):

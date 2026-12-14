@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {BookOpen, Trash2, Wand2} from "lucide-react";
 import {useDeleteRecipe, useGenerateRecipe, usePlan, usePlans, useRecipes} from "@/hooks/useApi";
+import {useSettings} from "@/hooks/useSettings";
 import type {RecipeSummary} from "@/types";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -10,6 +11,7 @@ import {RecipeCardSkeleton} from "@/components/ui/skeleton";
 export function RecipesList() {
     const {data: recipes, isLoading} = useRecipes();
     const {data: plans} = usePlans();
+    const [settings] = useSettings();
     const generateRecipe = useGenerateRecipe();
     const deleteRecipe = useDeleteRecipe();
     const [showAll, setShowAll] = useState(true);
@@ -28,13 +30,17 @@ export function RecipesList() {
 
     const handleGenerate = async () => {
         if (!concept.trim()) return;
+        const customRestrictions = restrictions
+            ? restrictions.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+        const mergedRestrictions = Array.from(
+            new Set([...settings.dietaryRestrictions, ...customRestrictions])
+        );
         await generateRecipe.mutateAsync({
             concept: concept.trim(),
-            dietary_restrictions: restrictions
-                ? restrictions.split(",").map((s) => s.trim()).filter(Boolean)
-                : [],
-            max_difficulty: "medium",
-            target_servings: 4,
+            dietary_restrictions: mergedRestrictions,
+            max_difficulty: settings.maxDifficulty,
+            target_servings: settings.defaultServings,
         });
         setConcept("");
         setRestrictions("");

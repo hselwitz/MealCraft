@@ -65,9 +65,9 @@ export interface CreatePlanRequest {
 
 export interface UpdateSlotRequest {
     status?: SlotStatus;
-    recipe_id?: string;
+    recipe_id?: string | null;
     servings?: number;
-    notes?: string;
+    notes?: string | null;
 }
 
 // ─── Recipes ─────────────────────────────────────────────────────────────────
@@ -154,6 +154,7 @@ export interface GroceryItem {
     unit: string;
     store_section: StoreSection;
     checked: boolean;
+    notes?: string | null;
 }
 
 export interface GroceryList {
@@ -163,28 +164,6 @@ export interface GroceryList {
     generated_at: string;
     status: GroceryStatus;
     items: GroceryItem[];
-}
-
-// ─── Feedback ────────────────────────────────────────────────────────────────
-
-export type FeedbackRating = "thumbs_up" | "thumbs_down";
-
-export interface Feedback {
-    id: string;
-    meal_slot_id: string;
-    recipe_id: string;
-    rating: FeedbackRating;
-    tags: string[] | null;
-    note: string | null;
-    created_at: string;
-}
-
-export interface CreateFeedbackRequest {
-    meal_slot_id: string;
-    recipe_id: string;
-    rating: FeedbackRating;
-    tags?: string[];
-    note?: string;
 }
 
 // ─── Prep Plan ───────────────────────────────────────────────────────────────
@@ -208,11 +187,4 @@ export interface PrepPlan {
     total_passive_min: number;
     recommended_sessions: string[];
     completed_tasks?: string[];
-}
-
-// ─── Pagination ──────────────────────────────────────────────────────────────
-
-export interface PaginatedResponse<T> {
-    items: T[];
-    next_cursor: string | null;
 }

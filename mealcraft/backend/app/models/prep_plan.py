@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from app.db import Base
 from sqlalchemy import VARCHAR, JSON, TIMESTAMP, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
 def _uuid() -> str:
@@ -23,3 +23,5 @@ class PrepPlanRecord(Base):
     )
     data: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, nullable=False, default=_now)
+
+    plan: Mapped["MealPlan"] = relationship("MealPlan", back_populates="prep_plans")

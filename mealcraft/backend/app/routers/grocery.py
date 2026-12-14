@@ -43,6 +43,7 @@ def _grocery_list_to_out(gl: GroceryList) -> dict:
                 "unit": item.unit,
                 "store_section": item.store_section,
                 "checked": item.checked,
+                "notes": item.notes,
             }
             for item in sorted(gl.items, key=lambda x: x.store_section)
         ],
@@ -90,4 +91,5 @@ async def update_grocery_item(
         "unit": item.unit,
         "store_section": item.store_section,
         "checked": item.checked,
+        "notes": item.notes,
     }

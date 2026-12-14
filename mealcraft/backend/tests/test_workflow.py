@@ -14,6 +14,9 @@ from app.models.meal_plan import MealPlan, MealSlot
 from app.routers.workflow import router
 from app.routers.plans import router as plans_router
 from app.routers.grocery import router as grocery_router
+from app.routers.settings import router as settings_router
+from app.models.grocery import GroceryList
+from app.models.prep_plan import PrepPlanRecord
 from app.services.planner import PlannerService
 
 WINDOW = {"start_date": "2030-01-10", "end_date": "2030-01-12"}
@@ -35,7 +38,9 @@ class WorkflowLLM:
         })
     async def generate_grocery_list(self, ingredients, **kwargs):
         self.ingredients = ingredients
-        return GroceryListOutput.model_validate({"items": [{**i,"store_section":"pantry"} for i in ingredients]})
+        return GroceryListOutput.model_validate(
+            {"items": [{**i, "store_section": "pantry"} for i in ingredients]}
+        )
 
 class WorkflowTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -49,7 +54,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
                 session.add(Recipe(id=id,title=id,description='Complete recipe',prep_time_min=5,cook_time_min=30,total_time_min=35,difficulty='easy',servings=2,tags=[]))
                 session.add(RecipeIngredient(recipe_id=id,ingredient_id='rice',quantity=2,unit='cups',is_optional=False))
                 session.add(RecipeStep(recipe_id=id,step_number=1,instruction='Cook the ingredients',duration_min=5,is_active=True))
-            session.add(RecipeIngredient(recipe_id='r1',ingredient_id='chicken',quantity=2,unit='pieces',is_optional=False))
+            session.add(RecipeIngredient(recipe_id='r1',ingredient_id='chicken',quantity=2,unit='pieces',prep_note='skin-on, bone-in',is_optional=False))
             await session.commit()
         async def database():
             async with self.sessions() as session:
@@ -57,7 +62,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
                 await session.commit()
         self.llm=WorkflowLLM()
         async def llm(): yield self.llm
-        app=FastAPI();app.include_router(router,prefix='/api');app.include_router(plans_router,prefix='/api');app.include_router(grocery_router,prefix='/api')
+        app=FastAPI();app.include_router(router,prefix='/api');app.include_router(plans_router,prefix='/api');app.include_router(grocery_router,prefix='/api');app.include_router(settings_router,prefix='/api')
         app.dependency_overrides[get_db]=database;app.dependency_overrides[get_llm_client]=llm
         self.http=TestClient(app)
         for recipe, day, servings in [('r1',10,4),('r1',11,2),('r2',12,3),('r2',20,8)]:
@@ -119,3 +124,35 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(messages,['__DONE__'])
             slots=(await session.execute(select(MealSlot))).scalars().all()
             self.assertTrue(all(slot.recipe_id for slot in slots))
+
+    async def test_prep_notes_preserved_in_groceries_and_settings_invalidate_scope(self):
+        self.assertEqual(self.http.post(self.url('prep'), json=WINDOW).status_code, 200)
+        self.assertEqual(self.http.post(self.url('shop'), json=WINDOW).status_code, 200)
+        shop = self.http.get(self.url('shop'), params=WINDOW).json()
+        chicken = next(i for i in shop['items'] if i['ingredient_name'] == 'chicken breast')
+        self.assertEqual(chicken['notes'], 'skin-on, bone-in')
+        # Patch prep progress via workflow endpoint
+        patched = self.http.patch(self.url('prep'), json={'completed_tasks': ['Cook rice for all portions']})
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(patched.json()['completed_tasks'], ['Cook rice for all portions'])
+        # Changing pantry staples marks shop & prep stale
+        self.assertEqual(self.http.put('/api/settings', json={'pantryStaples': ['salt', 'rice']}).status_code, 200)
+        self.assertTrue(self.http.get(self.url('shop'), params=WINDOW).json()['stale'])
+        self.assertTrue(self.http.get(self.url('prep'), params=WINDOW).json()['stale'])
+
+    async def test_clearing_slot_recipe_and_pruning_old_records(self):
+        plan = self.http.get(f'/api/plans/{self.plan_id}').json()
+        slot_id = plan['slots'][0]['id']
+        res = self.http.put(f'/api/plans/{self.plan_id}/slots/{slot_id}', json={'recipe_id': None})
+        self.assertEqual(res.status_code, 200)
+        self.assertIsNone(res.json()['recipe_id'])
+        # Regenerating prep and shop prunes older records
+        self.http.post(self.url('prep'), json=WINDOW)
+        self.http.post(self.url('prep'), json=WINDOW)
+        self.http.post(self.url('shop'), json=WINDOW)
+        self.http.post(self.url('shop'), json=WINDOW)
+        async with self.sessions() as session:
+            prep_rows = (await session.execute(select(PrepPlanRecord))).scalars().all()
+            shop_rows = (await session.execute(select(GroceryList))).scalars().all()
+            self.assertEqual(len(prep_rows), 1)
+            self.assertEqual(len(shop_rows), 1)

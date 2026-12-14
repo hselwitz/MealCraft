@@ -13,6 +13,7 @@ class GroceryItemOut(BaseModel):
     unit: str
     store_section: str
     checked: bool
+    notes: Optional[str] = None
 
     model_config = {"from_attributes": True}
 

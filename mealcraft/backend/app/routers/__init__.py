@@ -1,4 +1,3 @@
-from app.routers.feedback import router as feedback_router
 from app.routers.grocery import router as grocery_router
 from app.routers.leftovers import router as leftovers_router
 from app.routers.plans import router as plans_router
@@ -10,6 +9,5 @@ __all__ = [
     "recipes_router",
     "leftovers_router",
     "grocery_router",
-    "feedback_router",
     "settings_router",
 ]

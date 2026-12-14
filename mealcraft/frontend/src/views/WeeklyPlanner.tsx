@@ -1,6 +1,10 @@
 import {useEffect, useState} from "react";
 import {closestCenter, DndContext, DragEndEvent} from "@dnd-kit/core";
 import {ChevronLeft, ChevronRight, Wand2} from "lucide-react";
+import {useQueryClient} from "@tanstack/react-query";
+import {apiPostStream} from "@/api/client";
+import {MealSlotCard} from "@/components/MealSlot";
+import {Button} from "@/components/ui/button";
 import {
     useCreatePlan,
     useCreateSlot,
@@ -10,20 +14,21 @@ import {
     useRegenerateSlot,
     useUpdateSlot,
 } from "@/hooks/useApi";
-import {apiPostStream} from "@/api/client";
+import {localDate} from "@/hooks/usePlanningWindow";
 import {useSettings} from "@/hooks/useSettings";
 import type {MealType} from "@/types";
-import {Button} from "@/components/ui/button";
-import {MealSlotCard} from "@/components/MealSlot";
-import {useQueryClient} from "@tanstack/react-query";
 
 const MEAL_TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
-const TODAY = new Date().toISOString().split("T")[0];
+const MEAL_CUTOFF_HOUR: Record<string, number> = {
+    breakfast: 10,
+    lunch: 14,
+    dinner: 20,
+};
 
 function addDays(base: Date, n: number): string {
     const d = new Date(base);
     d.setDate(d.getDate() + n);
-    return d.toISOString().split("T")[0];
+    return localDate(d);
 }
 
 function getVisibleDates(dayOffset: number): string[] {
@@ -47,6 +52,9 @@ export function WeeklyPlanner() {
     const [generating, setGenerating] = useState(false);
     const [genStatus, setGenStatus] = useState<string>("");
 
+    const now = new Date();
+    const today = localDate(now);
+    const currentHour = now.getHours();
     const visibleDates = getVisibleDates(dayOffset);
 
     const [settings] = useSettings();
@@ -64,7 +72,7 @@ export function WeeklyPlanner() {
             const far = addDays(new Date(), 3650);
             createPlan.mutate({
                 name: "My Meal Plan",
-                start_date: TODAY,
+                start_date: today,
                 end_date: far,
                 slots_config: [],
             });
@@ -76,7 +84,15 @@ export function WeeklyPlanner() {
     const getSlot = (date: string, mealType: MealType) =>
         plan?.slots.find((s) => s.date === date && s.meal_type === mealType);
 
-    const unfilledCount = plan?.slots.filter((s) => s.status === "planned" && !s.recipe_id).length ?? 0;
+    const unfilledCount =
+        plan?.slots.filter(
+            (s) =>
+                s.status === "planned" &&
+                !s.recipe_id &&
+                s.meal_type !== "snack" &&
+                (s.date > today ||
+                    (s.date === today && currentHour < (MEAL_CUTOFF_HOUR[s.meal_type] ?? 24)))
+        ).length ?? 0;
 
     const handleAddSlot = async (date: string, mealType: MealType) => {
         if (!activePlan) return;
@@ -126,7 +142,12 @@ export function WeeklyPlanner() {
                 );
             });
             setGenStatus("Loading your plan...");
-            await qc.invalidateQueries({queryKey: ["plans", activePlan.id]});
+            await Promise.all([
+                qc.invalidateQueries({queryKey: ["plans", activePlan.id]}),
+                qc.invalidateQueries({queryKey: ["workflow"]}),
+                qc.invalidateQueries({queryKey: ["prep-plan"]}),
+                qc.invalidateQueries({queryKey: ["grocery"]}),
+            ]);
         } catch (e: unknown) {
             setError(e instanceof Error ? e.message : "Failed to generate");
         } finally {
@@ -147,12 +168,12 @@ export function WeeklyPlanner() {
         await updateSlot.mutateAsync({
             planId: activePlan.id,
             slotId: draggedSlotId,
-            body: {recipe_id: targetSlot.recipe_id ?? undefined}
+            body: {recipe_id: targetSlot.recipe_id ?? null},
         });
         await updateSlot.mutateAsync({
             planId: activePlan.id,
             slotId: targetSlotId,
-            body: {recipe_id: draggedSlot.recipe_id ?? undefined}
+            body: {recipe_id: draggedSlot.recipe_id ?? null},
         });
     };
 
@@ -218,7 +239,7 @@ export function WeeklyPlanner() {
                         <tr>
                             <th className="w-20 p-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Meal</th>
                             {visibleDates.map((date) => {
-                                const isToday = date === TODAY;
+                                const isToday = date === today;
                                 return (
                                     <th key={date} className="p-2 text-center min-w-[130px]">
                                         <div
@@ -279,7 +300,7 @@ export function WeeklyPlanner() {
                 <div className="flex gap-1 overflow-x-auto pb-1 -mx-4 px-4">
                     {visibleDates.map((date, i) => {
                         const hasRecipe = MEAL_TYPES.some((mt) => getSlot(date, mt)?.recipe);
-                        const isToday = date === TODAY;
+                        const isToday = date === today;
                         const isSelected = selectedDayIndex === i;
                         return (
                             <button

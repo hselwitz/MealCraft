@@ -46,6 +46,9 @@ class MealPlan(Base):
     grocery_lists: Mapped[list["GroceryList"]] = relationship(
         "GroceryList", back_populates="plan", cascade="all, delete-orphan"
     )
+    prep_plans: Mapped[list["PrepPlanRecord"]] = relationship(
+        "PrepPlanRecord", back_populates="plan", cascade="all, delete-orphan"
+    )
 
 
 class MealSlot(Base):
@@ -75,23 +78,3 @@ class MealSlot(Base):
     leftovers: Mapped[list["Leftover"]] = relationship(
         "Leftover", foreign_keys="[Leftover.meal_slot_id]", back_populates="meal_slot"
     )
-    feedback: Mapped[list["MealFeedback"]] = relationship("MealFeedback", back_populates="slot")
-
-
-class MealFeedback(Base):
-    __tablename__ = "meal_feedback"
-
-    id: Mapped[str] = mapped_column(VARCHAR(36), primary_key=True, default=_uuid)
-    meal_slot_id: Mapped[str | None] = mapped_column(
-        VARCHAR(36), ForeignKey("meal_slots.id"), nullable=True
-    )
-    recipe_id: Mapped[str] = mapped_column(VARCHAR(36), ForeignKey("recipes.id"), nullable=False)
-    rating: Mapped[str] = mapped_column(
-        SAEnum("thumbs_up", "thumbs_down", name="feedback_rating"), nullable=False
-    )
-    tags: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP, nullable=False, default=_now)
-
-    slot: Mapped["MealSlot"] = relationship("MealSlot", back_populates="feedback")
-    recipe: Mapped["Recipe"] = relationship("Recipe")

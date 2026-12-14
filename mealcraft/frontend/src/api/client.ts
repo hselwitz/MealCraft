@@ -76,12 +76,6 @@ export async function apiDelete(path: string): Promise<void> {
     }
 }
 
-export function apiStream(path: string, body?: unknown): EventSource {
-    // For SSE with POST, we need to use fetch with streaming
-    // Return a custom EventSource-like object
-    throw new Error("Use useSSE hook for streaming");
-}
-
 export async function apiPostStream(
     path: string,
     body: unknown,
@@ -100,7 +94,14 @@ export async function apiPostStream(
         });
 
         if (!res.ok) {
-            throw new ApiError(res.status, `HTTP ${res.status}`);
+            let detail = `HTTP ${res.status}`;
+            try {
+                const errBody = await res.json();
+                detail = errBody.detail || errBody.title || detail;
+            } catch {
+                // ignore parse errors
+            }
+            throw new ApiError(res.status, detail);
         }
 
         const reader = res.body?.getReader();

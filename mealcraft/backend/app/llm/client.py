@@ -2,33 +2,34 @@
 
 import json
 import logging
+import re
 from pathlib import Path
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Callable, TypeVar
 
 import httpx
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
+from jinja2 import Environment, FileSystemLoader
+from pydantic import ValidationError
+from rapidfuzz import fuzz, process
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db import get_db
-from app.models.settings import AppSettings
+
 from app.config import settings
-from app.schemas.discovery import DinnerIdeas
+from app.db import get_db
 from app.llm.schemas import (
-    RecipeOutput,
-    WeeklyPlanOutput,
-    PrepPlanOutput,
     GroceryListOutput,
     LeftoverSuggestionOutput,
+    RecipeOutput,
+    WeeklyPlanOutput,
 )
 from app.llm.tools import (
     CREATE_WEEKLY_PLAN_TOOL,
-    GENERATE_RECIPE_TOOL,
-    OPTIMIZE_PREP_PLAN_TOOL,
     GENERATE_GROCERY_LIST_TOOL,
+    GENERATE_RECIPE_TOOL,
     SUGGEST_LEFTOVER_USE_TOOL,
 )
-from jinja2 import Environment, FileSystemLoader
-from rapidfuzz import fuzz, process
+from app.models.settings import AppSettings
+from app.schemas.discovery import DinnerIdeas
 
 logger = logging.getLogger(__name__)
 
@@ -36,10 +37,40 @@ PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 _jinja_env = Environment(loader=FileSystemLoader(str(PROMPTS_DIR)))
 
+T = TypeVar("T")
+
 
 def _render(template_name: str, **kwargs) -> str:
     tmpl = _jinja_env.get_template(template_name)
     return tmpl.render(**kwargs)
+
+
+def _normalize_ingredient_name(name: str) -> str:
+    """Lowercase, strip parenthetical/comma prep notes, and collapse whitespace."""
+    cleaned = name.strip().lower()
+    cleaned = re.sub(r"\s*[\(,].*", "", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _singularize_word(word: str) -> str:
+    """Lightweight English singularizer for ingredient deduplication."""
+    if len(word) <= 3 or word.endswith(("ss", "us", "is")):
+        return word
+    if word.endswith("ies") and len(word) > 4:
+        return word[:-3] + "y"
+    if word.endswith(("oes", "ches", "shes", "xes", "zes")):
+        return word[:-2]
+    if word.endswith("s"):
+        return word[:-1]
+    return word
+
+
+def _singularize_phrase(phrase: str) -> str:
+    parts = phrase.split()
+    if not parts:
+        return phrase
+    parts[-1] = _singularize_word(parts[-1])
+    return " ".join(parts)
 
 
 def _extract_tool_input(response: dict, tool_name: str) -> dict:
@@ -51,20 +82,33 @@ def _extract_tool_input(response: dict, tool_name: str) -> dict:
     for call in choices[0].get("message", {}).get("tool_calls", []):
         function = call.get("function", {})
         if function.get("name") == tool_name:
-            return json.loads(function["arguments"])
+            try:
+                return json.loads(function["arguments"])
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"OpenRouter returned malformed JSON for '{tool_name}'.") from exc
     raise ValueError(f"OpenRouter did not return the expected '{tool_name}' function call.")
 
 
 class LLMClient:
-    def __init__(self, api_key: str, model: str):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        http_client: httpx.AsyncClient | None = None,
+    ):
         self.model = model
-        self._client = httpx.AsyncClient(
+        self._api_key = api_key
+        self._owns_client = http_client is None
+        self._client = http_client or httpx.AsyncClient(
             base_url="https://openrouter.ai/api/v1/",
             headers={"Authorization": f"Bearer {api_key}", "X-Title": "MealCraft"},
             timeout=180.0,
         )
 
-    def _payload(self, *, model, max_tokens, tools, tool_choice, messages, stream=False):
+    def _request_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._api_key}", "X-Title": "MealCraft"}
+
+    def _payload(self, *, model, max_tokens, tools, messages, stream=False):
         return {
             "model": model,
             "max_tokens": max_tokens,
@@ -72,7 +116,7 @@ class LLMClient:
                 "name": tool["name"], "description": tool["description"],
                 "parameters": tool["input_schema"],
             }} for tool in tools],
-            # Some tool-capable models cannot route forced/named tool choices.
+            # Some OpenRouter providers reject forced/named tool_choice with 404.
             # Prompts request the single available tool; parsing still requires it.
             "tool_choice": "auto",
             "messages": messages,
@@ -96,7 +140,11 @@ class LLMClient:
     async def _create(self, retry_truncated=True, **kwargs):
         # Restart a cut-off completion once; never parse or save partial tool JSON.
         for attempt in range(2 if retry_truncated else 1):
-            response = await self._client.post("chat/completions", json=self._payload(**kwargs))
+            response = await self._client.post(
+                "chat/completions",
+                json=self._payload(**kwargs),
+                headers=self._request_headers(),
+            )
             self._check_response(response)
             data = response.json()
             if "error" in data:
@@ -108,18 +156,60 @@ class LLMClient:
                 continue
             return data
 
+    async def _call_tool_validated(
+        self,
+        *,
+        max_tokens: int,
+        tool: dict,
+        prompt: str,
+        validator: Callable[[dict], T],
+        max_attempts: int = 2,
+    ) -> T:
+        """Call an OpenRouter tool and retry once with validation feedback on schema/constraint errors."""
+        messages: list[dict] = [{"role": "user", "content": prompt}]
+        tool_name = tool["name"]
+        for attempt in range(max_attempts):
+            response = await self._create(
+                model=self.model,
+                max_tokens=max_tokens,
+                tools=[tool],
+                messages=messages,
+            )
+            data = _extract_tool_input(response, tool_name)
+            try:
+                return validator(data)
+            except (ValidationError, ValueError) as exc:
+                if attempt + 1 >= max_attempts:
+                    raise
+                logger.warning("%s validation failed, retrying: %s", tool_name, exc)
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": json.dumps(data)},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Validation error: {exc}. "
+                            f"Please fix the issue and call `{tool_name}` again with valid arguments."
+                        ),
+                    },
+                ]
+        raise ValueError(f"OpenRouter failed to produce a valid '{tool_name}' response.")
+
     async def suggest_dinners(self, request, repertoire, user_settings, selected=None):
         prompt = _render("discovery.j2", request=request, repertoire=repertoire,
                          settings=user_settings, selected=selected)
         tool = {"name": "suggest_dinners", "description": "Suggest three convenient, distinct dinners.",
                 "input_schema": DinnerIdeas.model_json_schema()}
-        response = await self._create(model=self.model, max_tokens=3000, tools=[tool],
-                                      tool_choice={"name": "suggest_dinners"},
-                                      messages=[{"role": "user", "content": prompt}])
-        ideas = DinnerIdeas.model_validate(_extract_tool_input(response, "suggest_dinners"))
-        if any(idea.active_time_min > request.max_active_min for idea in ideas.ideas):
-            raise ValueError("Ideas exceeded your hands-on budget. Please try again.")
-        return ideas
+
+        def _validate(data: dict) -> DinnerIdeas:
+            ideas = DinnerIdeas.model_validate(data)
+            if any(idea.active_time_min > request.max_active_min for idea in ideas.ideas):
+                raise ValueError("Ideas exceeded your hands-on budget. Please try again.")
+            return ideas
+
+        return await self._call_tool_validated(
+            max_tokens=3000, tool=tool, prompt=prompt, validator=_validate
+        )
 
     async def generate_recipe(self, concept: str, constraints: dict) -> RecipeOutput:
         _excluded = {"target_servings", "max_difficulty", "dietary_restrictions", "calorie_target"}
@@ -132,15 +222,12 @@ class LLMClient:
             constraints={k: v for k, v in constraints.items() if k not in _excluded},
             calorie_target=constraints.get("calorie_target"),
         )
-        response = await self._create(
-            model=self.model,
+        return await self._call_tool_validated(
             max_tokens=8192,
-            tools=[GENERATE_RECIPE_TOOL],
-            tool_choice={"type": "tool", "name": "generate_recipe"},
-            messages=[{"role": "user", "content": prompt}],
+            tool=GENERATE_RECIPE_TOOL,
+            prompt=prompt,
+            validator=RecipeOutput.model_validate,
         )
-        data = _extract_tool_input(response, "generate_recipe")
-        return RecipeOutput.model_validate(data)
 
     async def generate_assembly_recipe(self, concept: str, constraints: dict, batch_components: list[str]) -> RecipeOutput:
         """Generate an assembly-only serving guide using pre-cooked batch components."""
@@ -153,24 +240,24 @@ class LLMClient:
             batch_components=batch_components,
             prefer_store_bought=constraints.get("prefer_store_bought", True),
         )
-        response = await self._create(
-            model=self.model,
+
+        def _validate(data: dict) -> RecipeOutput:
+            # Hard enforcement — not left to LLM judgment
+            normalized = dict(data)
+            normalized["cook_time_min"] = min(normalized.get("cook_time_min", 0), 3)
+            normalized["difficulty"] = "easy"
+            tags = list(normalized.get("tags", []))
+            if "batch-assembly" not in tags:
+                tags.append("batch-assembly")
+            normalized["tags"] = tags
+            return RecipeOutput.model_validate(normalized)
+
+        return await self._call_tool_validated(
             max_tokens=2048,
-            tools=[GENERATE_RECIPE_TOOL],
-            tool_choice={"type": "tool", "name": "generate_recipe"},
-            messages=[{"role": "user", "content": prompt}],
+            tool=GENERATE_RECIPE_TOOL,
+            prompt=prompt,
+            validator=_validate,
         )
-        data = _extract_tool_input(response, "generate_recipe")
-
-        # Hard enforcement — not left to LLM judgment
-        data["cook_time_min"] = min(data.get("cook_time_min", 0), 3)
-        data["difficulty"] = "easy"
-        tags = data.get("tags", [])
-        if "batch-assembly" not in tags:
-            tags.append("batch-assembly")
-        data["tags"] = tags
-
-        return RecipeOutput.model_validate(data)
 
     async def generate_recipe_stream(
         self, concept: str, constraints: dict
@@ -189,13 +276,14 @@ class LLMClient:
         accumulated = ""
         payload = self._payload(
             model=self.model, max_tokens=8192, tools=[GENERATE_RECIPE_TOOL],
-            tool_choice={"name": "generate_recipe"},
             messages=[{"role": "user", "content": prompt}], stream=True,
         )
         names = {}
         arguments = {}
         truncated = False
-        async with self._client.stream("POST", "chat/completions", json=payload) as response:
+        async with self._client.stream(
+            "POST", "chat/completions", json=payload, headers=self._request_headers()
+        ) as response:
             if response.is_error:
                 await response.aread()
                 self._check_response(response)
@@ -222,7 +310,6 @@ class LLMClient:
         if truncated:
             response = await self._create(
                 retry_truncated=False, model=self.model, max_tokens=16384, tools=[GENERATE_RECIPE_TOOL],
-                tool_choice={"name": "generate_recipe"},
                 messages=[{"role": "user", "content": prompt}],
             )
             recipe = RecipeOutput.model_validate(_extract_tool_input(response, "generate_recipe"))
@@ -264,76 +351,46 @@ class LLMClient:
             meal_prep_focus=preferences.get("meal_prep_focus", True),
             prefer_store_bought=preferences.get("prefer_store_bought", True),
         )
-        response = await self._create(
-            model=self.model,
+        return await self._call_tool_validated(
             max_tokens=4096,
-            tools=[CREATE_WEEKLY_PLAN_TOOL],
-            tool_choice={"type": "tool", "name": "create_weekly_plan"},
-            messages=[{"role": "user", "content": prompt}],
+            tool=CREATE_WEEKLY_PLAN_TOOL,
+            prompt=prompt,
+            validator=WeeklyPlanOutput.model_validate,
         )
-        data = _extract_tool_input(response, "create_weekly_plan")
-        return WeeklyPlanOutput.model_validate(data)
 
     async def coordinate_meals(self, meals, preferences, window):
         from app.schemas.workflow import CoordinatedPrep
         prompt = _render("coordinated_prep.j2", meals=meals, preferences=preferences, window=window)
         tool = {"name": "coordinate_meals", "description": "Coordinate selected meals into a batch prep session and complete raw shopping requirements.",
                 "input_schema": CoordinatedPrep.model_json_schema()}
-        response = await self._create(model=self.model, max_tokens=8096, tools=[tool],
-                                      tool_choice={"name": "coordinate_meals"},
-                                      messages=[{"role": "user", "content": prompt}])
-        result = CoordinatedPrep.model_validate(_extract_tool_input(response, "coordinate_meals"))
-        if not result.tasks or not result.grocery_ingredients:
-            raise ValueError("The prep session was incomplete. Please try again.")
-        if {m.recipe_id for m in result.meal_finishes} != {m["recipe_id"] for m in meals}:
-            raise ValueError("The prep session did not cover every selected recipe. Please try again.")
-        names = [task.task_name for task in result.tasks]
-        if len(names) != len(set(names)) or any(dep not in names for task in result.tasks for dep in task.depends_on):
-            raise ValueError("The prep tasks had invalid dependencies. Please try again.")
-        return result
+        expected_recipe_ids = {m["recipe_id"] for m in meals}
 
-    async def optimize_prep_plan(
-        self,
-        batch_components: list[str],
-        servings: int,
-        first_meal_date: str,
-        last_meal_date: str,
-        dietary_restrictions: list[str] | None = None,
-    ) -> PrepPlanOutput:
-        from datetime import date as _date, datetime as _datetime
-        today = _date.today()
+        def _validate(data: dict) -> CoordinatedPrep:
+            result = CoordinatedPrep.model_validate(data)
+            if not result.tasks or not result.grocery_ingredients:
+                raise ValueError("The prep session was incomplete. Please try again.")
+            if {m.recipe_id for m in result.meal_finishes} != expected_recipe_ids:
+                raise ValueError("The prep session did not cover every selected recipe. Please try again.")
+            names = [task.task_name for task in result.tasks]
+            if len(names) != len(set(names)) or any(dep not in names for task in result.tasks for dep in task.depends_on):
+                raise ValueError("The prep tasks had invalid dependencies. Please try again.")
+            return result
 
-        def _weekday(d: str) -> str:
-            return _datetime.strptime(d, "%Y-%m-%d").strftime("%A")
-
-        prompt = _render(
-            "prep_plan.j2",
-            batch_components=batch_components,
-            servings=servings,
-            dietary_restrictions=dietary_restrictions or [],
-            today=str(today),
-            today_weekday=today.strftime("%A"),
-            first_meal_date=first_meal_date,
-            first_meal_weekday=_weekday(first_meal_date),
-            last_meal_date=last_meal_date,
-            last_meal_weekday=_weekday(last_meal_date),
+        return await self._call_tool_validated(
+            max_tokens=8096, tool=tool, prompt=prompt, validator=_validate
         )
-        response = await self._create(
-            model=self.model,
-            max_tokens=3000,
-            tools=[OPTIMIZE_PREP_PLAN_TOOL],
-            tool_choice={"type": "tool", "name": "optimize_prep_plan"},
-            messages=[{"role": "user", "content": prompt}],
-        )
-        data = _extract_tool_input(response, "optimize_prep_plan")
-        return PrepPlanOutput.model_validate(data)
 
     async def generate_grocery_list(
         self, ingredients: list, pantry: list, leftovers: list, ingredient_overlap: str = "medium",
     ) -> GroceryListOutput:
-        # Strip heavy fields before sending to reduce prompt size
+        # Strip heavy fields before sending to reduce prompt size while preserving prep/cut notes
         slim_ingredients = [
-            {"ingredient_name": i["ingredient_name"], "quantity": i["quantity"], "unit": i["unit"]}
+            {
+                "ingredient_name": i["ingredient_name"],
+                "quantity": i["quantity"],
+                "unit": i["unit"],
+                **({"notes": i["notes"]} if i.get("notes") else {}),
+            }
             for i in ingredients
         ]
         prompt = _render(
@@ -343,30 +400,12 @@ class LLMClient:
             leftover_inventory=leftovers,
             ingredient_overlap=ingredient_overlap,
         )
-        messages = [{"role": "user", "content": prompt}]
-        for attempt in range(2):
-            response = await self._create(
-                model=self.model,
-                max_tokens=8096,
-                tools=[GENERATE_GROCERY_LIST_TOOL],
-                tool_choice={"type": "tool", "name": "generate_grocery_list"},
-                messages=messages,
-            )
-            data = _extract_tool_input(response, "generate_grocery_list")
-            try:
-                return GroceryListOutput.model_validate(data)
-            except Exception as e:
-                if attempt == 0:
-                    logger.warning(f"Grocery list validation failed, retrying: {e}")
-                    messages += [
-                        {"role": "assistant", "content": json.dumps(data)},
-                        {
-                            "role": "user",
-                            "content": f"Validation error: {e}. Please retry with the correct schema.",
-                        },
-                    ]
-                else:
-                    raise
+        return await self._call_tool_validated(
+            max_tokens=8096,
+            tool=GENERATE_GROCERY_LIST_TOOL,
+            prompt=prompt,
+            validator=GroceryListOutput.model_validate,
+        )
 
     async def suggest_leftover_use(
         self, leftovers: list, empty_slots: list
@@ -390,38 +429,51 @@ class LLMClient:
             "and prioritizing items expiring soonest. "
             "Use the `suggest_leftover_use` tool to return your suggestions."
         )
-        response = await self._create(
-            model=self.model,
+        return await self._call_tool_validated(
             max_tokens=1000,
-            tools=[SUGGEST_LEFTOVER_USE_TOOL],
-            tool_choice={"type": "tool", "name": "suggest_leftover_use"},
-            messages=[{"role": "user", "content": prompt}],
+            tool=SUGGEST_LEFTOVER_USE_TOOL,
+            prompt=prompt,
+            validator=LeftoverSuggestionOutput.model_validate,
         )
-        data = _extract_tool_input(response, "suggest_leftover_use")
-        return LeftoverSuggestionOutput.model_validate(data)
 
     async def canonicalize_ingredient(self, name: str, existing: list[str]) -> str:
-        """Canonicalize ingredient name using rapidfuzz first, LLM fallback."""
-        if not existing:
-            return name.strip().lower()
+        """Canonicalize an ingredient name safely without merging distinct ingredients."""
+        canonical = _normalize_ingredient_name(name)
+        if not canonical or not existing:
+            return canonical
 
-        # Try rapidfuzz first (threshold 90)
-        result = process.extractOne(name, existing, scorer=fuzz.WRatio, score_cutoff=90)
-        if result:
-            matched_name, score, _ = result
-            logger.debug(f"Rapidfuzz match: '{name}' -> '{matched_name}' (score={score})")
-            return matched_name
+        # 1. Exact normalized match
+        existing_by_norm = {_normalize_ingredient_name(item): item for item in existing}
+        if canonical in existing_by_norm:
+            return existing_by_norm[canonical]
 
-        # No match — normalize locally: lowercase, strip prep notes after comma/parens
-        import re
+        # 2. Singular/plural match (e.g. "chicken breasts" <-> "chicken breast")
+        singular = _singularize_phrase(canonical)
+        existing_by_singular = {_singularize_phrase(norm): orig for norm, orig in existing_by_norm.items()}
+        if singular in existing_by_singular:
+            return existing_by_singular[singular]
 
-        canonical = name.strip().lower()
-        canonical = re.sub(r"\s*[\(,].*", "", canonical).strip()
-        logger.debug(f"Local canonicalization: '{name}' -> '{canonical}'")
+        # 3. High-threshold fuzzy match ONLY among same-word-count candidates
+        # (never WRatio/partial_ratio, which collapses "brown rice" -> "rice" or "garlic powder" -> "garlic")
+        word_count = len(canonical.split())
+        same_length_candidates = [item for item in existing if len(item.split()) == word_count]
+        if same_length_candidates:
+            result = process.extractOne(
+                canonical,
+                same_length_candidates,
+                scorer=fuzz.token_sort_ratio,
+                score_cutoff=94,
+            )
+            if result:
+                matched_name, score, _ = result
+                logger.debug("Canonical match: '%s' -> '%s' (score=%s)", name, matched_name, score)
+                return matched_name
+
+        logger.debug("Local canonicalization: '%s' -> '%s'", name, canonical)
         return canonical
 
 
-async def get_llm_client(db: AsyncSession = Depends(get_db)):
+async def get_llm_client(db: AsyncSession = Depends(get_db), request: Request = None):
     result = await db.execute(select(AppSettings).where(AppSettings.id == "default"))
     row = result.scalar_one_or_none()
     data = row.data if row else {}
@@ -429,8 +481,14 @@ async def get_llm_client(db: AsyncSession = Depends(get_db)):
     model = data.get("openRouterModel") or settings.openrouter_model
     if not api_key:
         raise HTTPException(status_code=503, detail="Add your OpenRouter API key in Settings to generate meals.")
-    client = LLMClient(api_key=api_key, model=model)
+    shared_http = (
+        getattr(request.app.state, "http_client", None)
+        if request is not None and hasattr(request, "app")
+        else None
+    )
+    client = LLMClient(api_key=api_key, model=model, http_client=shared_http)
     try:
         yield client
     finally:
-        await client._client.aclose()
+        if client._owns_client:
+            await client._client.aclose()

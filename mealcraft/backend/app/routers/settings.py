@@ -1,13 +1,17 @@
 """Settings router — single-user app settings persisted in DB."""
 
 from datetime import datetime, timezone
+from typing import Literal
 
-from app.db import get_db
-from app.models.settings import AppSettings
 from fastapi import APIRouter, Depends, HTTPException
-from app.config import settings
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.db import get_db
+from app.models.settings import AppSettings
+from app.services.grocery import DEFAULT_PANTRY_STAPLES
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -19,19 +23,36 @@ DEFAULT_SETTINGS = {
     "calorieTarget": 2500,
     "cuisinePreferences": [],
     "dietaryRestrictions": [],
-    "pantryStaples": [
-        "salt",
-        "black pepper",
-        "olive oil",
-        "vegetable oil",
-        "sugar",
-        "all-purpose flour",
-        "baking soda",
-        "baking powder",
-    ],
+    "pantryStaples": list(DEFAULT_PANTRY_STAPLES),
+    "preferStoreBought": True,
 }
 
 SETTINGS_ID = "default"
+
+
+class SettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    openRouterApiKey: str | None = None
+    openRouterModel: str | None = None
+    maxDifficulty: Literal["easy", "medium", "hard"] | None = None
+    ingredientOverlap: Literal["low", "medium", "high"] | None = None
+    defaultServings: int | None = Field(default=None, ge=1, le=12)
+    calorieTarget: int | None = Field(default=None, ge=800, le=6000)
+    cuisinePreferences: list[str] | None = Field(default=None, max_length=50)
+    dietaryRestrictions: list[str] | None = Field(default=None, max_length=50)
+    pantryStaples: list[str] | None = Field(default=None, max_length=100)
+    preferStoreBought: bool | None = None
+
+    @field_validator("openRouterModel")
+    @classmethod
+    def validate_model(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned or "/" not in cleaned:
+            raise ValueError("Use an OpenRouter model ID such as anthropic/claude-sonnet-4.")
+        return cleaned
 
 
 def public_settings(data: dict) -> dict:
@@ -50,13 +71,10 @@ async def get_settings(db: AsyncSession = Depends(get_db)):
 
 
 @router.put("")
-async def update_settings(body: dict, db: AsyncSession = Depends(get_db)):
-    updates = {k: v for k, v in body.items()
-               if k not in {"hasOpenRouterKey", "openRouterKeySource"}}
+async def update_settings(body: SettingsUpdate, db: AsyncSession = Depends(get_db)):
+    updates = body.model_dump(include=body.model_fields_set)
     if "openRouterApiKey" in updates:
         key = updates["openRouterApiKey"]
-        if key is not None and not isinstance(key, str):
-            raise HTTPException(status_code=422, detail="OpenRouter key must be text.")
         # Null explicitly removes the saved key; blank text leaves it unchanged.
         if key is None:
             updates["openRouterApiKey"] = ""
@@ -64,11 +82,12 @@ async def update_settings(body: dict, db: AsyncSession = Depends(get_db)):
             updates.pop("openRouterApiKey")
         else:
             updates["openRouterApiKey"] = key.strip()
-    if "openRouterModel" in updates:
-        model = updates["openRouterModel"]
-        if not isinstance(model, str) or not model.strip() or "/" not in model.strip():
-            raise HTTPException(status_code=422, detail="Use an OpenRouter model ID such as anthropic/claude-sonnet-4.")
-        updates["openRouterModel"] = model.strip()
+    if "openRouterModel" in updates and updates["openRouterModel"] is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Use an OpenRouter model ID such as anthropic/claude-sonnet-4.",
+        )
+
     result = await db.execute(select(AppSettings).where(AppSettings.id == SETTINGS_ID))
     row = result.scalar_one_or_none()
     if row:

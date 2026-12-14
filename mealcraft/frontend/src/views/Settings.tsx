@@ -85,7 +85,8 @@ export function Settings() {
     const [saved, setSaved] = useState(false);
 
     const update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
-        setSettings((prev) => ({...prev, [key]: value}));
+        setSaveError(null);
+        setSettings({[key]: value});
         setSaved(false);
     };
 
@@ -117,7 +118,14 @@ export function Settings() {
     };
 
     const handleReset = () => {
-        setSettings(DEFAULT_SETTINGS);
+        setSaveError(null);
+        const {
+            openRouterModel: _model,
+            hasOpenRouterKey: _hasKey,
+            openRouterKeySource: _source,
+            ...preferenceDefaults
+        } = DEFAULT_SETTINGS;
+        setSettings(preferenceDefaults);
         setSaved(false);
     };
 

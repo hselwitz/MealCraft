@@ -20,7 +20,7 @@ function getExpiryStatus(expiryDate: string): { label: string; variant: "green" 
 }
 
 export function LeftoverTracker() {
-    const {data: leftovers, isLoading, refetch} = useLeftovers("available");
+    const {data: leftovers, isLoading} = useLeftovers("available");
     const updateLeftover = useUpdateLeftover();
     const getSuggestions = useLeftoverSuggestions();
     const [suggestions, setSuggestions] = useState<string[]>([]);
