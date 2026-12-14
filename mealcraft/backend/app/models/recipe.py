@@ -42,6 +42,7 @@ class Recipe(Base):
     carbs_g: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
     fat_g: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
     tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    image_url: Mapped[str | None] = mapped_column(VARCHAR(512), nullable=True)
     source_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, nullable=False, default=_now)
 

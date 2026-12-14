@@ -1,5 +1,5 @@
 import {CheckCircle2, ExternalLink, ShoppingBasket, X} from "lucide-react";
-import type {GroceryItem, StoreSection} from "@/types";
+import type {StoreSection} from "@/types";
 
 const SECTION_LABELS: Record<StoreSection, string> = {
     produce: "🥦 Produce",
@@ -17,17 +17,26 @@ function amazonFreshUrl(ingredientName: string) {
     return `https://www.amazon.com/s?k=${encodeURIComponent(ingredientName)}&i=amazonfresh`;
 }
 
-interface Props {
-    items: GroceryItem[];
-    onClose: () => void;
-    onCheck: (item: GroceryItem) => void;
+interface AmazonItem {
+    id: string;
+    ingredient_name: string;
+    quantity: number;
+    unit: string;
+    store_section: StoreSection;
+    checked: boolean;
 }
 
-export function AmazonFreshModal({items, onClose, onCheck}: Props) {
+interface Props<T extends AmazonItem> {
+    items: T[];
+    onClose: () => void;
+    onCheck: (item: T) => void;
+}
+
+export function AmazonFreshModal<T extends AmazonItem>({items, onClose, onCheck}: Props<T>) {
     const unchecked = items.filter((i) => !i.checked);
     const allDone = unchecked.length === 0;
 
-    const bySection = items.reduce<Record<string, GroceryItem[]>>((acc, item) => {
+    const bySection = items.reduce<Record<string, T[]>>((acc, item) => {
         if (item.checked) return acc;
         const s = item.store_section as StoreSection;
         if (!acc[s]) acc[s] = [];

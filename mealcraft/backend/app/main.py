@@ -19,6 +19,7 @@ from app.routers import (
     grocery_router,
     settings_router,
 )
+from app.routers.batches import router as batches_router
 from app.routers.discovery import router as discovery_router
 from app.routers.workflow import router as workflow_router
 
@@ -97,7 +98,18 @@ async def health():
     return {"status": "ok"}
 
 
+@app.get("/api/art/{filename}", include_in_schema=False)
+async def serve_recipe_art(filename: str):
+    from app.services.recipe_art import resolve_art_file
+
+    path = resolve_art_file(filename)
+    if not path:
+        return JSONResponse(status_code=404, content={"detail": "Artwork not found"})
+    return FileResponse(path, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
 # Routers
+app.include_router(batches_router, prefix="/api")
 app.include_router(plans_router, prefix="/api")
 app.include_router(recipes_router, prefix="/api")
 app.include_router(leftovers_router, prefix="/api")

@@ -80,8 +80,10 @@ export function Settings() {
     const [settings, setSettings, saveSettings] = useSettings();
     const [apiKey, setApiKey] = useState("");
     const [model, setModel] = useState(settings.openRouterModel);
+    const [imageModel, setImageModel] = useState(settings.imageModel);
     const [saveError, setSaveError] = useState<string | null>(null);
     useEffect(() => setModel(settings.openRouterModel), [settings.openRouterModel]);
+    useEffect(() => setImageModel(settings.imageModel), [settings.imageModel]);
     const [saved, setSaved] = useState(false);
 
     const update = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
@@ -96,6 +98,7 @@ export function Settings() {
         try {
             await saveSettings.mutateAsync({
                 openRouterModel: model.trim(),
+                imageModel: imageModel.trim(),
                 ...(apiKey.trim() ? {openRouterApiKey: apiKey.trim()} : {}),
             });
             setApiKey("");
@@ -179,6 +182,32 @@ export function Settings() {
                             placeholder="anthropic/claude-sonnet-4"
                             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"/>
                         <p className="text-xs text-gray-500 mt-2">Use an OpenRouter model ID that supports tool calling. Click Save to apply the model and key.</p>
+                    </div>
+                    <div className="pt-2 border-t border-gray-100 space-y-3">
+                        <div>
+                            <label htmlFor="openrouter-image-model" className="block text-sm font-medium text-gray-700 mb-2">
+                                Recipe Art Model
+                            </label>
+                            <input
+                                id="openrouter-image-model"
+                                value={imageModel}
+                                onChange={(e) => {setImageModel(e.target.value); setSaved(false);}}
+                                placeholder="google/gemini-2.5-flash-image"
+                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                            />
+                            <p className="text-xs text-gray-500 mt-1.5">
+                                Paints custom gouache food art for each recipe (e.g. <code>google/gemini-2.5-flash-image</code> or <code>google/gemini-3.1-flash-image</code>).
+                            </p>
+                        </div>
+                        <label className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={settings.autoGenerateArt}
+                                onChange={(e) => update("autoGenerateArt", e.target.checked)}
+                                className="rounded accent-primary-600"
+                            />
+                            <span>Automatically paint custom art when new recipes are generated</span>
+                        </label>
                     </div>
                     {settings.openRouterKeySource === "settings" && (
                         <Button variant="ghost" size="sm" disabled={saveSettings.isPending} onClick={handleRemoveKey}>Remove saved key</Button>

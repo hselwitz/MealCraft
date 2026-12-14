@@ -7,10 +7,11 @@ Direction: {{ request.direction }}
 Hands-on budget: at most {{ request.max_active_min }} minutes per idea.
 {% if selected %}Base the ideas on this meal: {{ selected.title }} — {{ selected.notes }}{% endif %}
 
-## Familiar meals and saved repertoire
+## Familiar meals, saved repertoire, and active prep batch
 {{ repertoire | tojson }}
-This includes cooking dates, reactions, ease feedback, and entries marked scheduled. For scheduled meals, suggest complementary additions with shared ingredients or compatible cooking methods, rather than exact repeats. Favor meals marked 'again'.
-Avoid dishes marked 'no'; avoid recreating meals with easy_enough=false unless simplifying them.
+This includes cooking dates, reactions, ease feedback, and entries marked `in_current_batch` or `scheduled`.
+If entries are marked `in_current_batch` or `scheduled`, design complementary additions that reuse their proteins, grains, oven temperature, or cookware — and explain that exact synergy in `synergy_note` (e.g. "Roasts at 400°F alongside your Chili Chicken and shares the rice pot").
+Favor dishes marked 'again'. Avoid dishes marked 'no'; avoid recreating meals with easy_enough=false unless simplifying them.
 Avoid exact repeats of recently cooked dishes. Introduce a new flavor, topping, or easy side.
 {% if request.avoid_titles %}Already shown; offer different ideas: {{ request.avoid_titles | tojson }}{% endif %}
 
@@ -21,14 +22,15 @@ Servings: {{ settings.defaultServings | default(2) }}
 Pantry staples: {{ settings.pantryStaples | default([]) | tojson }}
 
 ## Convenience rules
+- Assume a standard home kitchen (1 oven, 4 stovetop burners, 1 microwave, basic pans/pots).
 - 'usual': preserve the familiar method; change only seasonings, toppings, or an easy side.
 - 'twist': one approachable change to a familiar meal. Default to low cleanup and little chopping.
 - 'new': different dishes, still ordinary ingredients and simple techniques.
 - Use frozen vegetables, jarred sauces, microwaved potatoes, and convenient shortcuts freely.
 - Suggest at most THREE extra ingredients per idea, beyond the selected familiar meal and explicitly available ingredients. Do not claim these are verified missing groceries.
-- Distinguish hands-on time from total elapsed time. Bone-in chicken and grains still need realistic cooking times.
+- Distinguish hands-on time from total elapsed time. Bone-in chicken and whole grains still need realistic cooking times.
 - Do not assume any protein or grain is pre-cooked, any batch prep happened, or equipment not mentioned.
-- Keep the requested ingredient cuts (especially skin-on, bone-in chicken breast). Never shorten cooking by pretending they are boneless or pre-cooked.
+- Keep any specific ingredient cuts noted by the user or repertoire (e.g., bone-in, skin-on vs. boneless). Never shorten cooking times by pretending a cut is different.
 - cleanup should describe actual cookware needed, e.g. 'Sheet pan + rice pot'.
 - Explain the connection to familiar meals and give a useful convenience shortcut.
 - All times are estimates. Never invent user feedback or pantry contents.

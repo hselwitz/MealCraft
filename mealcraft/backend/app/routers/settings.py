@@ -17,6 +17,8 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 DEFAULT_SETTINGS = {
     "openRouterModel": settings.openrouter_model,
+    "imageModel": settings.openrouter_image_model,
+    "autoGenerateArt": True,
     "maxDifficulty": "medium",
     "ingredientOverlap": "medium",
     "defaultServings": 2,
@@ -35,6 +37,8 @@ class SettingsUpdate(BaseModel):
 
     openRouterApiKey: str | None = None
     openRouterModel: str | None = None
+    imageModel: str | None = None
+    autoGenerateArt: bool | None = None
     maxDifficulty: Literal["easy", "medium", "hard"] | None = None
     ingredientOverlap: Literal["low", "medium", "high"] | None = None
     defaultServings: int | None = Field(default=None, ge=1, le=12)
@@ -44,7 +48,7 @@ class SettingsUpdate(BaseModel):
     pantryStaples: list[str] | None = Field(default=None, max_length=100)
     preferStoreBought: bool | None = None
 
-    @field_validator("openRouterModel")
+    @field_validator("openRouterModel", "imageModel")
     @classmethod
     def validate_model(cls, value: str | None) -> str | None:
         if value is None:

@@ -11,8 +11,10 @@ export function Card({children, className = "", onClick}: CardProps) {
         <div
             onClick={onClick}
             className={[
-                "bg-white rounded-xl border border-gray-200 shadow-sm",
-                onClick ? "cursor-pointer hover:shadow-md transition-shadow" : "",
+                "bg-white rounded-2xl border-2 border-[#ebe6d8] shadow-[0_3px_0_#ebe6d8]",
+                onClick
+                    ? "cursor-pointer hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-[0_5px_0_#b7f5cc] transition-all"
+                    : "",
                 className,
             ].join(" ")}
         >

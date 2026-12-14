@@ -8,6 +8,7 @@ class DiscoveryRequest(BaseModel):
     direction: Literal["usual", "twist", "new"] = "twist"
     max_active_min: int = Field(default=15, ge=5, le=60)
     familiar_meal_id: str | None = None
+    batch_id: str | None = None
     planning_start_date: date | None = None
     planning_end_date: date | None = None
     avoid_titles: list[str] = Field(default_factory=list, max_length=12)
@@ -17,6 +18,7 @@ class DinnerIdea(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     description: str = Field(min_length=1, max_length=700)
     familiar_connection: str = Field(max_length=400)
+    synergy_note: str | None = Field(default=None, max_length=300)
     active_time_min: int = Field(ge=1, le=60)
     total_time_min: int = Field(ge=1, le=240)
     cleanup: str = Field(min_length=1, max_length=200)
@@ -44,6 +46,8 @@ class DinnerRecipeRequest(BaseModel):
     idea: DinnerIdea
     max_active_min: int = Field(default=15, ge=5, le=60)
     request: str = Field(default="", max_length=2000)
+    batch_id: str | None = None
+    servings: float | None = Field(default=None, ge=0.5, le=24)
 
 
 class RepertoireOut(BaseModel):

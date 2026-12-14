@@ -1,7 +1,7 @@
 """Dinner discovery and a plan-independent personal repertoire."""
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
@@ -11,9 +11,14 @@ from app.models.repertoire import RepertoireMeal
 from app.models.settings import AppSettings
 from app.routers.settings import public_settings
 from app.routers.recipes import _load_recipe, _recipe_to_out
+from app.schemas.batch import MenuDiscoveryRequest, PrepMenuIdeas
 from app.schemas.discovery import (
-    DiscoveryRequest, DinnerIdeas, DinnerRecipeRequest,
-    RepertoireCreate, RepertoireUpdate, RepertoireOut,
+    DinnerIdeas,
+    DinnerRecipeRequest,
+    DiscoveryRequest,
+    RepertoireCreate,
+    RepertoireOut,
+    RepertoireUpdate,
 )
 from app.services.planner import PlannerService
 
@@ -86,6 +91,29 @@ async def update_recipe_memory(recipe_id: str, body: RepertoireUpdate, db: Async
     return meal
 
 
+@router.post("/discover/menu", response_model=PrepMenuIdeas)
+async def discover_menus(
+    body: MenuDiscoveryRequest,
+    db: AsyncSession = Depends(get_db),
+    llm: LLMClient = Depends(get_llm_client),
+):
+    meals = await list_repertoire(db)
+    selected = None
+    if body.familiar_meal_id:
+        selected = await db.get(RepertoireMeal, body.familiar_meal_id)
+        if not selected:
+            raise HTTPException(404, "The selected familiar meal was not found.")
+    context = [
+        RepertoireOut.model_validate(meal).model_dump(mode="json")
+        for meal in meals
+        if meal.familiar or meal.saved or meal.cooked_count or meal.verdict or meal.easy_enough is not None
+    ]
+    try:
+        return await llm.suggest_prep_menus(body, context, await user_settings(db), selected)
+    except ValueError as error:
+        raise HTTPException(502, str(error)) from error
+
+
 @router.post("/discover/ideas", response_model=DinnerIdeas)
 async def discover(body: DiscoveryRequest, db: AsyncSession = Depends(get_db), llm: LLMClient = Depends(get_llm_client)):
     meals = await list_repertoire(db)
@@ -96,7 +124,38 @@ async def discover(body: DiscoveryRequest, db: AsyncSession = Depends(get_db), l
             raise HTTPException(404, "The selected familiar meal was not found.")
     context = [RepertoireOut.model_validate(meal).model_dump(mode="json") for meal in meals
                if meal.familiar or meal.saved or meal.cooked_count or meal.verdict or meal.easy_enough is not None]
-    if body.planning_start_date and body.planning_end_date:
+    # Include dishes already in the active PrepBatch so Discover proposes complementary additions
+    from app.models.batch import BatchMeal, PrepBatch
+    from app.models.ingredient import RecipeIngredient
+    from sqlalchemy.orm import selectinload
+
+    batch_query = (
+        select(PrepBatch)
+        .options(
+            selectinload(PrepBatch.meals)
+            .selectinload(BatchMeal.recipe)
+            .selectinload(Recipe.recipe_ingredients)
+            .selectinload(RecipeIngredient.ingredient)
+        )
+    )
+    if body.batch_id:
+        batch_row = await db.scalar(batch_query.where(PrepBatch.id == body.batch_id))
+    else:
+        batch_row = await db.scalar(
+            batch_query.where(PrepBatch.status == "active").order_by(desc(PrepBatch.updated_at)).limit(1)
+        )
+    if batch_row and batch_row.meals:
+        context += [
+            {
+                "title": bm.recipe.title,
+                "in_current_batch": True,
+                "servings": float(bm.servings),
+                "ingredients": [ri.ingredient.canonical_name for ri in bm.recipe.recipe_ingredients],
+            }
+            for bm in batch_row.meals
+            if bm.recipe
+        ]
+    elif body.planning_start_date and body.planning_end_date:
         from app.routers.workflow import selected_meals, planning_window
         from app.models.meal_plan import MealPlan
         plan = await db.scalar(select(MealPlan).where(MealPlan.status.in_(["active", "draft"])).order_by(desc(MealPlan.created_at)).limit(1))
@@ -113,7 +172,7 @@ async def discover(body: DiscoveryRequest, db: AsyncSession = Depends(get_db), l
 
 
 @router.post("/discover/recipe")
-async def cook_idea(body: DinnerRecipeRequest, db: AsyncSession = Depends(get_db), llm: LLMClient = Depends(get_llm_client)):
+async def cook_idea(body: DinnerRecipeRequest, request: Request, db: AsyncSession = Depends(get_db), llm: LLMClient = Depends(get_llm_client)):
     prefs = await user_settings(db)
     constraints = {
         "cooking_mode": "dinner", "max_active_min": body.max_active_min,
@@ -163,4 +222,18 @@ async def cook_idea(body: DinnerRecipeRequest, db: AsyncSession = Depends(get_db
     if output is None:
         raise HTTPException(502, last_error)
     recipe = await PlannerService(db, llm)._save_recipe_output(output, concept)
-    return _recipe_to_out(await _load_recipe(recipe.id, db))
+    if body.batch_id:
+        from app.models.batch import BatchMeal, PrepBatch
+
+        batch = await db.get(PrepBatch, body.batch_id)
+        if batch:
+            servings = body.servings if body.servings is not None else float(prefs["defaultServings"])
+            db.add(BatchMeal(batch_id=batch.id, recipe_id=recipe.id, servings=servings))
+            batch.updated_at = datetime.now(timezone.utc)
+            await db.flush()
+    loaded = _recipe_to_out(await _load_recipe(recipe.id, db))
+    await db.commit()
+    from app.services.recipe_art import schedule_recipe_art_background
+
+    schedule_recipe_art_background([recipe.id], getattr(request.app.state, "http_client", None))
+    return loaded

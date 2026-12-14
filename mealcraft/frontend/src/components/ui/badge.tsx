@@ -9,24 +9,24 @@ interface BadgeProps {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-    green: "bg-green-100 text-green-800",
-    yellow: "bg-yellow-100 text-yellow-800",
-    red: "bg-red-100 text-red-800",
-    blue: "bg-blue-100 text-blue-800",
-    gray: "bg-gray-100 text-gray-700",
-    purple: "bg-purple-100 text-purple-800",
+    green: "bg-primary-100 text-primary-800 border border-primary-200",
+    yellow: "bg-butter-100 text-amber-900 border border-butter-300",
+    red: "bg-rose-100 text-rose-800 border border-rose-200",
+    blue: "bg-sky-100 text-sky-800 border border-sky-200",
+    gray: "bg-[#f4f1e8] text-gray-700 border border-[#e5dfd0]",
+    purple: "bg-violet-100 text-violet-800 border border-violet-200",
 };
 
 export function Badge({children, variant = "gray", className = ""}: BadgeProps) {
     return (
         <span
             className={[
-                "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium",
+                "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold",
                 variantClasses[variant],
                 className,
             ].join(" ")}
         >
-      {children}
-    </span>
+            {children}
+        </span>
     );
 }

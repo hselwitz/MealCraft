@@ -3,6 +3,8 @@ import {settingsApi} from "@/api/settings";
 
 export interface AppSettings {
     openRouterModel: string;
+    imageModel: string;
+    autoGenerateArt: boolean;
     hasOpenRouterKey: boolean;
     openRouterKeySource: "settings" | "environment" | null;
     maxDifficulty: "easy" | "medium" | "hard";
@@ -17,6 +19,8 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
     openRouterModel: "anthropic/claude-sonnet-4",
+    imageModel: "google/gemini-2.5-flash-image",
+    autoGenerateArt: true,
     hasOpenRouterKey: false,
     openRouterKeySource: null,
     maxDifficulty: "medium",
@@ -45,9 +49,10 @@ export function useSettings() {
         mutationFn: settingsApi.update,
         onSuccess: (updated) => {
             qc.setQueryData(["settings"], updated);
-            qc.invalidateQueries({queryKey: ["workflow"]});
-            qc.invalidateQueries({queryKey: ["prep-plan"]});
-            qc.invalidateQueries({queryKey: ["grocery"]});
+            qc.invalidateQueries({queryKey: ["batches"]});
+            qc.invalidateQueries({queryKey: ["batch"]});
+            qc.invalidateQueries({queryKey: ["batch-prep"]});
+            qc.invalidateQueries({queryKey: ["batch-shop"]});
         },
     });
 

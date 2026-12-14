@@ -37,6 +37,9 @@ PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 _jinja_env = Environment(loader=FileSystemLoader(str(PROMPTS_DIR)))
 
+# Remember per-model whether OpenRouter supports the `reasoning` parameter.
+_MODEL_SUPPORTS_REASONING: dict[str, bool] = {}
+
 T = TypeVar("T")
 
 
@@ -108,8 +111,8 @@ class LLMClient:
     def _request_headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._api_key}", "X-Title": "MealCraft"}
 
-    def _payload(self, *, model, max_tokens, tools, messages, stream=False):
-        return {
+    def _payload(self, *, model, max_tokens, tools, messages, stream=False, reasoning=None):
+        payload = {
             "model": model,
             "max_tokens": max_tokens,
             "tools": [{"type": "function", "function": {
@@ -123,6 +126,9 @@ class LLMClient:
             "provider": {"require_parameters": True},
             "stream": stream,
         }
+        if reasoning is not None:
+            payload["reasoning"] = reasoning
+        return payload
 
     @staticmethod
     def _check_response(response):
@@ -138,6 +144,11 @@ class LLMClient:
                 f"OpenRouter request failed (HTTP {response.status_code}). Check the model and try again."))
 
     async def _create(self, retry_truncated=True, **kwargs):
+        # Apply learned reasoning cap for reasoning models so they don't exhaust max_tokens on thinking.
+        model_id = kwargs.get("model", self.model)
+        if "reasoning" not in kwargs and _MODEL_SUPPORTS_REASONING.get(model_id) is True:
+            kwargs["reasoning"] = {"effort": "low"}
+
         # Restart a cut-off completion once; never parse or save partial tool JSON.
         for attempt in range(2 if retry_truncated else 1):
             response = await self._client.post(
@@ -145,15 +156,45 @@ class LLMClient:
                 json=self._payload(**kwargs),
                 headers=self._request_headers(),
             )
+            # If a provider rejects `reasoning` with 404/400, remember and retry without it.
+            if response.status_code in (400, 404) and kwargs.get("reasoning") is not None:
+                _MODEL_SUPPORTS_REASONING[model_id] = False
+                kwargs.pop("reasoning", None)
+                response = await self._client.post(
+                    "chat/completions",
+                    json=self._payload(**kwargs),
+                    headers=self._request_headers(),
+                )
             self._check_response(response)
             data = response.json()
             if "error" in data:
                 raise ValueError("OpenRouter could not complete the request. Check the model and try again.")
             choices = data.get("choices", [])
-            if retry_truncated and attempt == 0 and choices and choices[0].get("finish_reason") == "length":
-                kwargs["max_tokens"] = min(kwargs["max_tokens"] * 2, 32768)
-                logger.warning("OpenRouter completion truncated; retrying with max_tokens=%s", kwargs["max_tokens"])
-                continue
+            usage = data.get("usage") or {}
+            details = usage.get("completion_tokens_details") or {}
+            msg = (choices[0].get("message") or {}) if choices else {}
+            reasoning_tokens = details.get("reasoning_tokens", 0) or (1 if msg.get("reasoning") else 0)
+            if reasoning_tokens:
+                _MODEL_SUPPORTS_REASONING[model_id] = True
+
+            if choices and choices[0].get("finish_reason") == "length":
+                tool_calls = msg.get("tool_calls") or []
+                arg_len = sum(len((tc.get("function") or {}).get("arguments", "")) for tc in tool_calls)
+                logger.warning(
+                    "OpenRouter completion truncated (attempt=%s, max_tokens=%s, completion_tokens=%s, reasoning_tokens=%s, tool_arg_chars=%s, native_finish=%s)",
+                    attempt + 1,
+                    kwargs.get("max_tokens"),
+                    usage.get("completion_tokens"),
+                    reasoning_tokens,
+                    arg_len,
+                    choices[0].get("native_finish_reason"),
+                )
+                if retry_truncated and attempt == 0:
+                    kwargs["max_tokens"] = min(kwargs["max_tokens"] * 2, 32768)
+                    if reasoning_tokens and _MODEL_SUPPORTS_REASONING.get(model_id) is not False:
+                        kwargs["reasoning"] = {"effort": "low"}
+                    logger.warning("OpenRouter completion truncated; retrying with max_tokens=%s", kwargs["max_tokens"])
+                    continue
             return data
 
     async def _call_tool_validated(
@@ -164,16 +205,19 @@ class LLMClient:
         prompt: str,
         validator: Callable[[dict], T],
         max_attempts: int = 2,
+        reasoning: dict | None = None,
     ) -> T:
         """Call an OpenRouter tool and retry once with validation feedback on schema/constraint errors."""
         messages: list[dict] = [{"role": "user", "content": prompt}]
         tool_name = tool["name"]
         for attempt in range(max_attempts):
+            extra = {"reasoning": reasoning} if reasoning is not None else {}
             response = await self._create(
                 model=self.model,
                 max_tokens=max_tokens,
                 tools=[tool],
                 messages=messages,
+                **extra,
             )
             data = _extract_tool_input(response, tool_name)
             try:
@@ -209,6 +253,109 @@ class LLMClient:
 
         return await self._call_tool_validated(
             max_tokens=3000, tool=tool, prompt=prompt, validator=_validate
+        )
+
+    async def suggest_prep_menus(self, request, repertoire, user_settings, selected=None):
+        from app.schemas.batch import PrepMenuIdeas
+
+        prompt = _render(
+            "menu_ideas.j2",
+            request=request,
+            repertoire=repertoire,
+            settings=user_settings,
+            selected=selected,
+        )
+        tool = {
+            "name": "suggest_prep_menus",
+            "description": "Suggest two cohesive, efficient multi-dish prep menus.",
+            "input_schema": PrepMenuIdeas.model_json_schema(),
+        }
+
+        def _validate(data: dict) -> PrepMenuIdeas:
+            ideas = PrepMenuIdeas.model_validate(data)
+            for menu in ideas.menus:
+                if len(menu.dishes) != request.dish_count:
+                    raise ValueError(
+                        f"Each menu must include exactly {request.dish_count} dishes (got {len(menu.dishes)})."
+                    )
+                if menu.estimated_session_active_min > request.max_session_active_min + 10:
+                    raise ValueError(
+                        f"Menu '{menu.menu_title}' exceeds the {request.max_session_active_min}-minute hands-on budget."
+                    )
+            return ideas
+
+        return await self._call_tool_validated(
+            max_tokens=4500, tool=tool, prompt=prompt, validator=_validate
+        )
+
+    async def conduct_batch_prep(self, batch, meals, preferences, target_days: int):
+        from app.schemas.batch import BatchPrepSession
+
+        has_assembly = any("batch-assembly" in (m.get("tags") or []) for m in meals)
+        prompt = _render(
+            "batch_prep.j2",
+            batch=batch,
+            meals=meals,
+            preferences=preferences,
+            target_days=target_days,
+            has_assembly=has_assembly,
+        )
+        schema = BatchPrepSession.model_json_schema()
+        if not has_assembly:
+            schema.get("properties", {}).pop("grocery_ingredients", None)
+            if "required" in schema:
+                schema["required"] = [r for r in schema["required"] if r != "grocery_ingredients"]
+        tool = {
+            "name": "conduct_batch_prep",
+            "description": "Create a concise, chronological Kitchen Conductor prep session with parallel stations, timers, and portioning.",
+            "input_schema": schema,
+        }
+        expected_recipe_ids = {m["recipe_id"] for m in meals}
+        id_by_title = {m["title"].strip().casefold(): m["recipe_id"] for m in meals}
+
+        def _validate(data: dict) -> BatchPrepSession:
+            session = BatchPrepSession.model_validate(data)
+            # Reconcile any slightly mangled UUIDs by matching title cleanly
+            for guide in session.portioning:
+                if guide.recipe_id not in expected_recipe_ids:
+                    matched = id_by_title.get(guide.title.strip().casefold())
+                    if matched:
+                        guide.recipe_id = matched
+            if {p.recipe_id for p in session.portioning} != expected_recipe_ids:
+                raise ValueError("Portioning must cover every selected recipe_id in the batch.")
+            step_ids = [s.id for s in session.timeline]
+            if len(step_ids) != len(set(step_ids)):
+                raise ValueError("Timeline step IDs must be unique.")
+            id_set = set(step_ids)
+            for step in session.timeline:
+                for dep in step.depends_on:
+                    if dep not in id_set or dep == step.id:
+                        raise ValueError(f"Step '{step.id}' references invalid dependency '{dep}'.")
+            # Detect cycles via DFS
+            adj = {s.id: s.depends_on for s in session.timeline}
+            state: dict[str, int] = {}
+
+            def _has_cycle(node: str) -> bool:
+                state[node] = 1
+                for nxt in adj.get(node, []):
+                    st = state.get(nxt, 0)
+                    if st == 1 or (st == 0 and _has_cycle(nxt)):
+                        return True
+                state[node] = 2
+                return False
+
+            if any(state.get(sid, 0) == 0 and _has_cycle(sid) for sid in step_ids):
+                raise ValueError("Timeline step dependencies contain a cycle.")
+            # Sort chronologically by start_min while preserving relative order for ties
+            session.timeline.sort(key=lambda s: s.start_min)
+            return session
+
+        return await self._call_tool_validated(
+            max_tokens=16384,
+            tool=tool,
+            prompt=prompt,
+            validator=_validate,
+            reasoning={"effort": "low"} if _MODEL_SUPPORTS_REASONING.get(self.model) is not False else None,
         )
 
     async def generate_recipe(self, concept: str, constraints: dict) -> RecipeOutput:

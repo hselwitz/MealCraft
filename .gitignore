@@ -17,10 +17,13 @@ env/
 .env
 *.env.local
 
-# SQLite databases
+# SQLite databases & local generated art
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+mealcraft/backend/data/art/
 
 # Node
 node_modules/

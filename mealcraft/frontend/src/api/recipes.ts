@@ -1,5 +1,5 @@
-import {apiDelete, apiGet, apiPost} from "./client";
-import type {GenerateRecipeRequest, Recipe} from "@/types";
+import {apiDelete, apiGet, apiPost, apiPut} from "./client";
+import type {GenerateRecipeRequest, Recipe, RecipeCreateOrUpdate} from "@/types";
 
 export const recipesApi = {
     list: (cursor?: string) =>
@@ -7,7 +7,14 @@ export const recipesApi = {
 
     get: (id: string) => apiGet<Recipe>(`/recipes/${id}`),
 
+    create: (body: RecipeCreateOrUpdate) => apiPost<Recipe>("/recipes", body),
+
+    update: (id: string, body: RecipeCreateOrUpdate) => apiPut<Recipe>(`/recipes/${id}`, body),
+
     generate: (body: GenerateRecipeRequest) => apiPost<Recipe>("/recipes/generate", body),
+
+    generateArt: (id: string) =>
+        apiPost<{ recipe_id: string; image_url: string }>(`/recipes/${id}/art`, {}),
 
     delete: (id: string) => apiDelete(`/recipes/${id}`),
 };
