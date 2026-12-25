@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     openrouter_api_key: str = ""
-    openrouter_model: str = "anthropic/claude-sonnet-4"
+    openrouter_model: str = "anthropic/claude-sonnet-5.6"
     openrouter_image_model: str = "openai/gpt-image-2.5-sunburst"
     art_dir: str = "./data/art"
     database_url: str = "sqlite+aiosqlite:///./data/mealcraft.db"

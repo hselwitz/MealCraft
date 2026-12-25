@@ -34,7 +34,7 @@ def completion(name, data, finish_reason="tool_calls"):
 
 class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.client = LLMClient("test-secret", "anthropic/claude-sonnet-4")
+        self.client = LLMClient("test-secret", "anthropic/claude-sonnet-5.6")
         await self.client._client.aclose()
 
     async def asyncTearDown(self):

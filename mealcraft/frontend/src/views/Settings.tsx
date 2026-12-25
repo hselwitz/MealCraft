@@ -229,7 +229,7 @@ export function Settings() {
                     <label htmlFor="openrouter-model" className="block text-sm font-semibold text-gray-800 mb-2">Model</label>
                     <input id="openrouter-model" value={model}
                         onChange={(e) => {setModel(e.target.value); setSaved(false);}}
-                        placeholder="anthropic/claude-sonnet-4"
+                        placeholder="anthropic/claude-sonnet-5.6"
                         className="field"/>
                     <p className="text-xs text-gray-500 mt-2">Use an OpenRouter model ID that supports tool calling. Click Save to apply the model and key.</p>
                 </div>

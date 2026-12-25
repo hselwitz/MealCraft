@@ -257,7 +257,7 @@ cp -R mealcraft/backend/data ~/mealcraft-backup
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `OPENROUTER_API_KEY` | *(empty)* | Fallback key; you can enter one in Settings instead |
-| `OPENROUTER_MODEL` | `anthropic/claude-sonnet-4` | Default text model; can be changed in Settings |
+| `OPENROUTER_MODEL` | `anthropic/claude-sonnet-5.6` | Default text model; can be changed in Settings |
 | `OPENROUTER_IMAGE_MODEL` | `openai/gpt-image-2.5-sunburst` | Default recipe image model; can be changed in Settings |
 | `CALORIE_TARGET` | `2500` | Default daily calorie target, used until one is saved in Settings |
 | `MAX_DIFFICULTY` | `medium` | Default recipe complexity (`easy`, `medium`, or `hard`), used until one is saved in Settings |

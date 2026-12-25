@@ -55,7 +55,7 @@ class SettingsUpdate(BaseModel):
             return None
         cleaned = value.strip()
         if not cleaned or "/" not in cleaned:
-            raise ValueError("Use an OpenRouter model ID such as anthropic/claude-sonnet-4.")
+            raise ValueError("Use an OpenRouter model ID such as anthropic/claude-sonnet-5.6.")
         return cleaned
 
 
@@ -89,7 +89,7 @@ async def update_settings(body: SettingsUpdate, db: AsyncSession = Depends(get_d
     if "openRouterModel" in updates and updates["openRouterModel"] is None:
         raise HTTPException(
             status_code=422,
-            detail="Use an OpenRouter model ID such as anthropic/claude-sonnet-4.",
+            detail="Use an OpenRouter model ID such as anthropic/claude-sonnet-5.6.",
         )
 
     result = await db.execute(select(AppSettings).where(AppSettings.id == SETTINGS_ID))
