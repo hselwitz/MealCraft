@@ -1,7 +1,7 @@
 """Schemas for batch-first meal prep, multi-meal menu ideation, and Kitchen Conductor prep."""
 
 from typing import Literal
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from app.llm.schemas import PrepIngredientOutput
 
@@ -136,9 +136,22 @@ class BatchPrepSession(BaseModel):
     equipment: list[str] = Field(min_length=1)
     mise_en_place: list[str] = Field(default_factory=list)
     shared_components: list[str] = Field(default_factory=list)
-    session_active_min: int = Field(ge=1)
-    session_elapsed_min: int = Field(ge=1)
-    passive_min: int = Field(ge=0)
     timeline: list[PrepTimelineStep] = Field(min_length=1)
     portioning: list[PortionGuide] = Field(min_length=1)
     grocery_ingredients: list[PrepIngredientOutput] = Field(default_factory=list)
+
+    # Totals come from the timeline: models often add them up wrong.
+    @computed_field
+    @property
+    def session_active_min(self) -> int:
+        return sum(step.duration_min for step in self.timeline if step.is_active)
+
+    @computed_field
+    @property
+    def session_elapsed_min(self) -> int:
+        return max(step.start_min + step.duration_min for step in self.timeline)
+
+    @computed_field
+    @property
+    def passive_min(self) -> int:
+        return max(0, self.session_elapsed_min - self.session_active_min)

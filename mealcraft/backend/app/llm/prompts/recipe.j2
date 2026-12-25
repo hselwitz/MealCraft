@@ -36,7 +36,7 @@ Must comply with: {{ dietary_restrictions | join(', ') }}
 1. **Batch-first**: Design for batch cooking — simple techniques, one pan or sheet pan preferred, hands-off passive time. Produce a large batch with minimal active effort.
 {% endif %}
 2. **Ingredients**: Specific, measurable quantities with standard units (cups, tbsp, oz, g)
-3. **Steps**: Clear, numbered steps with estimated times. Mark each as active (requires attention) or passive (oven/simmering)
+3. **Steps and times**: Clear, numbered steps with estimated times. Mark each as active (requires attention) or passive (oven/simmering). Timed steps run from the first chop to the last portion. Always make step 1 the hands-on prep (measuring, rinsing, chopping) and set `prep_time_min` to its duration. Give every step its real, full duration: if rice simmers for 18 minutes while other steps happen, its step is 18 minutes and says what to start meanwhile. `cook_time_min` is the clock time from the end of step 1 to the last portion, counting overlapping steps once, and `total_time_min` is `prep_time_min` plus `cook_time_min`
 4. **Maximize passive time**: Oven roasting, simmering, and baking are preferred over constant-attention techniques
 5. **Nutrition**: Estimate calories, protein, carbs, and fat per serving
 6. **Tags**: Include relevant tags (batch-friendly, meal-prep, one-pan, etc.)
@@ -46,8 +46,11 @@ Must comply with: {{ dietary_restrictions | join(', ') }}
    - hard: 60+ min active or advanced techniques
 
 ## Standards
-- Ingredient names: canonical and simple (e.g. "chicken thigh" retain essential cuts and skin/bone details in prep_note)
-- Prep notes (diced, minced, etc.) go in prep_note, not the ingredient name
+- Ingredient names: canonical and simple (e.g. "chicken thighs")
+- Put cuts and preparation in prep_note, not the ingredient name (e.g. "bone-in, skin-on" or "diced")
+{% if constraints.get('cooking_mode') != 'dinner' %}
+- Storage: end with one untimed step (omit `duration_min`, set `is_active` to false) covering cooling, fridge or freezer storage, and reheating
+{% endif %}
 - Include temperature, timing, and visual doneness cues
 
 Use the `generate_recipe` tool to return the complete recipe.

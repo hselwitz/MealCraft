@@ -33,9 +33,6 @@ class FakeBatchLLM:
                 "equipment": ["1 large sheet pan", "1 medium pot"],
                 "mise_en_place": ["Chicken breast", "Jasmine rice", "Olive oil"],
                 "shared_components": ["Jasmine rice", "Roasted chicken"],
-                "session_active_min": 20,
-                "session_elapsed_min": 50,
-                "passive_min": 35,
                 "timeline": [
                     {
                         "id": "preheat",
@@ -175,6 +172,24 @@ class FakeBatchLLM:
 
     async def canonicalize_ingredient(self, name, existing):
         return name.strip().lower()
+
+
+class PrepSessionTotalsTests(unittest.TestCase):
+    def test_totals_come_from_the_timeline_not_the_model(self):
+        def step(id, start, minutes, active):
+            return {"id": id, "start_min": start, "duration_min": minutes,
+                    "is_active": active, "station": "prep", "task": id}
+        session = BatchPrepSession.model_validate({
+            "equipment": ["pot"], "session_active_min": 99, "session_elapsed_min": 99,
+            "timeline": [step("roast", 0, 40, False), step("chop", 0, 10, True), step("pack", 40, 5, True)],
+            "portioning": [{"recipe_id": "r1", "title": "Bowl", "total_servings": 4,
+                            "storage_plan": "Fridge", "reheat_and_finish": "Microwave",
+                            "mealtime_active_min": 2}],
+        })
+        data = session.model_dump()
+        self.assertEqual(
+            (data["session_active_min"], data["session_elapsed_min"], data["passive_min"]), (15, 45, 30))
+        self.assertNotIn("session_active_min", BatchPrepSession.model_json_schema()["properties"])
 
 
 class BatchStudioTests(unittest.IsolatedAsyncioTestCase):

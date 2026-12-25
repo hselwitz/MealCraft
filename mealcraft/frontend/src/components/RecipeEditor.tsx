@@ -53,7 +53,7 @@ export function RecipeEditor({
             ? initial.steps.map((s) => ({
                 step_number: s.step_number,
                 instruction: s.instruction,
-                duration_min: s.duration_min ?? 5,
+                duration_min: s.duration_min ?? null,
                 is_active: s.is_active,
             }))
             : [{step_number: 1, instruction: "", duration_min: 10, is_active: true}]

@@ -39,6 +39,10 @@ _jinja_env = Environment(loader=FileSystemLoader(str(PROMPTS_DIR)))
 
 # Remember per-model whether OpenRouter supports the `reasoning` parameter.
 _MODEL_SUPPORTS_REASONING: dict[str, bool] = {}
+# One fixed thinking level, so results don't depend on each model's default.
+_REASONING = {"effort": "medium"}
+# One roomy output limit, which thinking counts toward. It only stops runaway answers.
+_MAX_TOKENS = 32000
 
 T = TypeVar("T")
 
@@ -111,10 +115,10 @@ class LLMClient:
     def _request_headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._api_key}", "X-Title": "MealCraft"}
 
-    def _payload(self, *, model, max_tokens, tools, messages, stream=False, reasoning=None):
+    def _payload(self, *, model, tools, messages, stream=False, reasoning=None):
         payload = {
             "model": model,
-            "max_tokens": max_tokens,
+            "max_tokens": _MAX_TOKENS,
             "tools": [{"type": "function", "function": {
                 "name": tool["name"], "description": tool["description"],
                 "parameters": tool["input_schema"],
@@ -144,10 +148,9 @@ class LLMClient:
                 f"OpenRouter request failed (HTTP {response.status_code}). Check the model and try again."))
 
     async def _create(self, retry_truncated=True, **kwargs):
-        # Apply learned reasoning cap for reasoning models so they don't exhaust max_tokens on thinking.
         model_id = kwargs.get("model", self.model)
-        if "reasoning" not in kwargs and _MODEL_SUPPORTS_REASONING.get(model_id) is True:
-            kwargs["reasoning"] = {"effort": "low"}
+        if _MODEL_SUPPORTS_REASONING.get(model_id) is not False:
+            kwargs["reasoning"] = _REASONING
 
         # Restart a cut-off completion once; never parse or save partial tool JSON.
         for attempt in range(2 if retry_truncated else 1):
@@ -158,13 +161,14 @@ class LLMClient:
             )
             # If a provider rejects `reasoning` with 404/400, remember and retry without it.
             if response.status_code in (400, 404) and kwargs.get("reasoning") is not None:
-                _MODEL_SUPPORTS_REASONING[model_id] = False
-                kwargs.pop("reasoning", None)
+                kwargs.pop("reasoning")
                 response = await self._client.post(
                     "chat/completions",
                     json=self._payload(**kwargs),
                     headers=self._request_headers(),
                 )
+                if not response.is_error:
+                    _MODEL_SUPPORTS_REASONING[model_id] = False
             self._check_response(response)
             data = response.json()
             if "error" in data:
@@ -183,41 +187,32 @@ class LLMClient:
                 logger.warning(
                     "OpenRouter completion truncated (attempt=%s, max_tokens=%s, completion_tokens=%s, reasoning_tokens=%s, tool_arg_chars=%s, native_finish=%s)",
                     attempt + 1,
-                    kwargs.get("max_tokens"),
+                    _MAX_TOKENS,
                     usage.get("completion_tokens"),
                     reasoning_tokens,
                     arg_len,
                     choices[0].get("native_finish_reason"),
                 )
                 if retry_truncated and attempt == 0:
-                    kwargs["max_tokens"] = min(kwargs["max_tokens"] * 2, 32768)
-                    if reasoning_tokens and _MODEL_SUPPORTS_REASONING.get(model_id) is not False:
-                        kwargs["reasoning"] = {"effort": "low"}
-                    logger.warning("OpenRouter completion truncated; retrying with max_tokens=%s", kwargs["max_tokens"])
                     continue
             return data
 
     async def _call_tool_validated(
         self,
         *,
-        max_tokens: int,
         tool: dict,
         prompt: str,
         validator: Callable[[dict], T],
         max_attempts: int = 2,
-        reasoning: dict | None = None,
     ) -> T:
         """Call an OpenRouter tool and retry once with validation feedback on schema/constraint errors."""
         messages: list[dict] = [{"role": "user", "content": prompt}]
         tool_name = tool["name"]
         for attempt in range(max_attempts):
-            extra = {"reasoning": reasoning} if reasoning is not None else {}
             response = await self._create(
                 model=self.model,
-                max_tokens=max_tokens,
                 tools=[tool],
                 messages=messages,
-                **extra,
             )
             data = _extract_tool_input(response, tool_name)
             try:
@@ -252,7 +247,7 @@ class LLMClient:
             return ideas
 
         return await self._call_tool_validated(
-            max_tokens=3000, tool=tool, prompt=prompt, validator=_validate
+            tool=tool, prompt=prompt, validator=_validate
         )
 
     async def suggest_prep_menus(self, request, repertoire, user_settings, selected=None):
@@ -285,7 +280,7 @@ class LLMClient:
             return ideas
 
         return await self._call_tool_validated(
-            max_tokens=4500, tool=tool, prompt=prompt, validator=_validate
+            tool=tool, prompt=prompt, validator=_validate
         )
 
     async def conduct_batch_prep(self, batch, meals, preferences, target_days: int):
@@ -351,11 +346,9 @@ class LLMClient:
             return session
 
         return await self._call_tool_validated(
-            max_tokens=16384,
             tool=tool,
             prompt=prompt,
             validator=_validate,
-            reasoning={"effort": "low"} if _MODEL_SUPPORTS_REASONING.get(self.model) is not False else None,
         )
 
     async def generate_recipe(self, concept: str, constraints: dict) -> RecipeOutput:
@@ -370,7 +363,6 @@ class LLMClient:
             calorie_target=constraints.get("calorie_target"),
         )
         return await self._call_tool_validated(
-            max_tokens=8192,
             tool=GENERATE_RECIPE_TOOL,
             prompt=prompt,
             validator=RecipeOutput.model_validate,
@@ -400,7 +392,6 @@ class LLMClient:
             return RecipeOutput.model_validate(normalized)
 
         return await self._call_tool_validated(
-            max_tokens=2048,
             tool=GENERATE_RECIPE_TOOL,
             prompt=prompt,
             validator=_validate,
@@ -422,7 +413,7 @@ class LLMClient:
 
         accumulated = ""
         payload = self._payload(
-            model=self.model, max_tokens=8192, tools=[GENERATE_RECIPE_TOOL],
+            model=self.model, tools=[GENERATE_RECIPE_TOOL],
             messages=[{"role": "user", "content": prompt}], stream=True,
         )
         names = {}
@@ -456,7 +447,7 @@ class LLMClient:
                             yield f"data: {json.dumps({'partial': partial})}\n\n"
         if truncated:
             response = await self._create(
-                retry_truncated=False, model=self.model, max_tokens=16384, tools=[GENERATE_RECIPE_TOOL],
+                retry_truncated=False, model=self.model, tools=[GENERATE_RECIPE_TOOL],
                 messages=[{"role": "user", "content": prompt}],
             )
             recipe = RecipeOutput.model_validate(_extract_tool_input(response, "generate_recipe"))
@@ -499,7 +490,6 @@ class LLMClient:
             prefer_store_bought=preferences.get("prefer_store_bought", True),
         )
         return await self._call_tool_validated(
-            max_tokens=4096,
             tool=CREATE_WEEKLY_PLAN_TOOL,
             prompt=prompt,
             validator=WeeklyPlanOutput.model_validate,
@@ -524,7 +514,7 @@ class LLMClient:
             return result
 
         return await self._call_tool_validated(
-            max_tokens=8096, tool=tool, prompt=prompt, validator=_validate
+            tool=tool, prompt=prompt, validator=_validate
         )
 
     async def generate_grocery_list(
@@ -548,7 +538,6 @@ class LLMClient:
             ingredient_overlap=ingredient_overlap,
         )
         return await self._call_tool_validated(
-            max_tokens=8096,
             tool=GENERATE_GROCERY_LIST_TOOL,
             prompt=prompt,
             validator=GroceryListOutput.model_validate,
@@ -577,7 +566,6 @@ class LLMClient:
             "Use the `suggest_leftover_use` tool to return your suggestions."
         )
         return await self._call_tool_validated(
-            max_tokens=1000,
             tool=SUGGEST_LEFTOVER_USE_TOOL,
             prompt=prompt,
             validator=LeftoverSuggestionOutput.model_validate,

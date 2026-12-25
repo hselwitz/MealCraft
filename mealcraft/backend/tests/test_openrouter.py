@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.config import settings
 from app.db import Base, get_db
+from app.llm import client as client_module
 from app.llm.client import LLMClient, _extract_tool_input, get_llm_client
 from app.routers.settings import router
 from app.routers.recipes import router as recipes_router
@@ -120,6 +121,40 @@ class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
         recipe = await self.client.generate_recipe("Dinner", {})
         self.assertEqual(recipe.title, RECIPE["title"])
 
+    async def test_thinking_level_is_the_same_on_every_call(self):
+        seen = []
+        def handle(request):
+            seen.append(json.loads(request.content).get("reasoning"))
+            result = completion("generate_recipe", RECIPE)
+            result["usage"] = {"completion_tokens_details": {"reasoning_tokens": 50}}
+            return httpx.Response(200, json=result)
+        self.transport(handle)
+        with patch.dict(client_module._MODEL_SUPPORTS_REASONING, clear=True):
+            await self.client.generate_recipe("Dinner", {})
+            await self.client.generate_recipe("Dinner", {})
+        self.assertEqual(seen, [{"effort": "medium"}] * 2)
+
+    async def test_models_without_thinking_are_retried_once_then_remembered(self):
+        seen = []
+        def handle(request):
+            payload = json.loads(request.content)
+            seen.append("reasoning" in payload)
+            if "reasoning" in payload:
+                return httpx.Response(404, json={"error": {"message": "unsupported"}})
+            return httpx.Response(200, json=completion("generate_recipe", RECIPE))
+        self.transport(handle)
+        with patch.dict(client_module._MODEL_SUPPORTS_REASONING, clear=True):
+            await self.client.generate_recipe("Dinner", {})
+            await self.client.generate_recipe("Dinner", {})
+        self.assertEqual(seen, [True, False, False])
+
+    def test_only_batch_recipes_ask_for_a_storage_step(self):
+        batch = client_module._render("recipe.j2", concept="Chili", constraints={})
+        dinner = client_module._render(
+            "recipe.j2", concept="Chili", constraints={"cooking_mode": "dinner"})
+        self.assertIn("end with one untimed step", batch)
+        self.assertNotIn("untimed step", dinner)
+
     async def test_provider_errors_do_not_echo_response_body(self):
         self.transport(lambda request: httpx.Response(401, text="sensitive-upstream-body"))
         with self.assertRaisesRegex(ValueError, "rejected the API key") as error:
@@ -143,7 +178,7 @@ class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "truncated"):
             _extract_tool_input(completion("generate_recipe", RECIPE, "length"), "generate_recipe")
 
-    async def test_truncated_recipe_retries_with_larger_budget(self):
+    async def test_truncated_recipe_restarts_once_with_the_same_settings(self):
         calls = []
         def handle(request):
             payload = json.loads(request.content)
@@ -156,8 +191,8 @@ class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
         self.transport(handle)
         result = await self.client.generate_recipe("Dinner", {})
         self.assertEqual(result.title, RECIPE["title"])
-        self.assertEqual([c["max_tokens"] for c in calls], [8192, 16384])
-        self.assertEqual(calls[0]["messages"], calls[1]["messages"])
+        self.assertEqual([c["max_tokens"] for c in calls], [client_module._MAX_TOKENS] * 2)
+        self.assertEqual(calls[0], calls[1])
 
     async def test_persistent_truncation_stops_after_one_retry(self):
         calls = []
@@ -183,7 +218,7 @@ class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
         self.transport(handle)
         events = [json.loads(e[6:].strip()) async for e in self.client.generate_recipe_stream("Dinner", {})]
         self.assertEqual(events[-1]["recipe"]["title"], RECIPE["title"])
-        self.assertEqual([c["max_tokens"] for c in calls], [8192, 16384])
+        self.assertEqual([c["max_tokens"] for c in calls], [client_module._MAX_TOKENS] * 2)
 
     def test_missing_tool_rejected(self):
         with self.assertRaisesRegex(ValueError, "expected"):
