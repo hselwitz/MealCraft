@@ -43,7 +43,7 @@ export function RecipeDetail() {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-64">
-                <div className="animate-spin text-4xl">⏳</div>
+                <Loader2 size={32} className="animate-spin text-primary-500" aria-label="Loading recipe"/>
             </div>
         );
     }
@@ -93,7 +93,7 @@ export function RecipeDetail() {
             <div className="flex items-center justify-between">
                 <button
                     type="button"
-                    className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-900 px-3 py-1.5 rounded-xl hover:bg-[#f4f1e8] transition-colors"
+                    className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-900 px-3 py-1.5 rounded-xl hover:bg-cream-200 transition-colors"
                     onClick={() => navigate(-1)}
                 >
                     <ChevronLeft size={16}/>
@@ -105,7 +105,7 @@ export function RecipeDetail() {
             </div>
 
             {/* ── FULL-BLEED ILLUSTRATED RECIPE HERO ── */}
-            <section className="rounded-3xl bg-white border-2 border-[#ebe6d8] shadow-[0_5px_0_#ebe6d8] overflow-hidden">
+            <section className="rounded-3xl bg-white border border-cream-300 shadow-card overflow-hidden">
                 <div className="relative">
                     <DishThumb
                         title={recipe.title}
@@ -118,13 +118,13 @@ export function RecipeDetail() {
                         <div className="absolute top-4 left-4 right-4 flex items-start justify-between gap-2">
                             <div className="flex flex-wrap gap-2">
                                 <span
-                                    className={`rounded-full px-3 py-1 text-xs font-extrabold shadow-sm ${diff.cls}`}
+                                    className={`rounded-full px-3 py-1 text-xs font-semibold shadow-sm ${diff.cls}`}
                                 >
                                     {diff.label}
                                 </span>
                                 {recipe.active_time_min != null && (
-                                    <span className="rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-bold text-primary-800 shadow-sm">
-                                        ⚡ {recipe.active_time_min}m hands-on
+                                    <span className="rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-semibold text-primary-800 shadow-sm">
+                                        {recipe.active_time_min}m hands-on
                                     </span>
                                 )}
                             </div>
@@ -138,7 +138,7 @@ export function RecipeDetail() {
                                         ? "Generate custom gouache food art for this recipe"
                                         : "Add an OpenRouter API key in Settings to paint custom art"
                                 }
-                                className="inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white backdrop-blur px-3.5 py-1.5 text-xs font-bold text-gray-800 shadow-md border border-white/80 disabled:opacity-60 transition-all shrink-0"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white backdrop-blur px-3.5 py-1.5 text-xs font-semibold text-gray-800 shadow-md border border-white/80 disabled:opacity-60 transition-all shrink-0"
                             >
                                 {generateArt.isPending ? (
                                     <>
@@ -163,17 +163,17 @@ export function RecipeDetail() {
                                 {recipe.title}
                             </h1>
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-bold text-gray-800">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-semibold text-gray-800">
                                     <Clock size={13} className="text-primary-600"/>
                                     {recipe.total_time_min}m total (prep {recipe.prep_time_min}m · cook{" "}
                                     {recipe.cook_time_min}m)
                                 </span>
-                                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-bold text-gray-800">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-semibold text-gray-800">
                                     <Users size={13} className="text-sky-600"/>
                                     {Number((recipe.servings * scaleFactor).toFixed(1))} servings
                                 </span>
                                 {recipe.calories_per_serving && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-bold text-flame-700">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-3 py-1 text-xs font-semibold text-flame-700">
                                         <Flame size={13}/>
                                         {recipe.calories_per_serving} cal
                                     </span>
@@ -207,11 +207,11 @@ export function RecipeDetail() {
                     {(recipe.protein_g || recipe.carbs_g || recipe.fat_g) && (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
                             {recipe.calories_per_serving && (
-                                <div className="rounded-2xl bg-[#fbf8f1] border border-[#ebe6d8] px-3.5 py-2.5 text-center">
+                                <div className="rounded-2xl bg-cream-100 border border-cream-300 px-3.5 py-2.5 text-center">
                                     <div className="font-display text-xl font-bold text-gray-900">
                                         {recipe.calories_per_serving}
                                     </div>
-                                    <div className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                    <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                                         Calories
                                     </div>
                                 </div>
@@ -221,7 +221,7 @@ export function RecipeDetail() {
                                     <div className="font-display text-xl font-bold text-sky-700">
                                         {recipe.protein_g}g
                                     </div>
-                                    <div className="text-[11px] font-bold uppercase tracking-wider text-sky-600/80">
+                                    <div className="text-[11px] font-semibold uppercase tracking-wider text-sky-700">
                                         Protein
                                     </div>
                                 </div>
@@ -231,7 +231,7 @@ export function RecipeDetail() {
                                     <div className="font-display text-xl font-bold text-amber-800">
                                         {recipe.carbs_g}g
                                     </div>
-                                    <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700/80">
+                                    <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700">
                                         Carbs
                                     </div>
                                 </div>
@@ -241,7 +241,7 @@ export function RecipeDetail() {
                                     <div className="font-display text-xl font-bold text-flame-700">
                                         {recipe.fat_g}g
                                     </div>
-                                    <div className="text-[11px] font-bold uppercase tracking-wider text-flame-600/80">
+                                    <div className="text-[11px] font-semibold uppercase tracking-wider text-flame-700">
                                         Fat
                                     </div>
                                 </div>
@@ -252,7 +252,7 @@ export function RecipeDetail() {
             </section>
 
             {/* ── ADD TO ACTIVE PREP BATCH BAR ── */}
-            <section className="rounded-3xl bg-gradient-to-r from-primary-50/80 via-white to-butter-50/70 border-2 border-primary-200 shadow-[0_4px_0_#d5e8da] p-5 flex flex-wrap items-center justify-between gap-4">
+            <section className="rounded-3xl bg-gradient-to-r from-primary-50/80 via-white to-butter-50/70 border border-primary-200 shadow-card p-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h2 className="font-display text-lg font-bold text-gray-900">
                         Add to {batch?.name ?? "your active prep batch"}
@@ -264,14 +264,14 @@ export function RecipeDetail() {
 
                 <div className="flex flex-wrap items-center gap-3">
                     {/* Tactile Stepper */}
-                    <div className="inline-flex items-center rounded-2xl bg-white border-2 border-[#e5dfd0] p-1">
+                    <div className="inline-flex items-center rounded-2xl bg-white border border-cream-300 p-1">
                         <button
                             type="button"
                             onClick={() => {
                                 setBatchPortions((p) => Math.max(1, p - 1));
                                 setAddedToBatch(false);
                             }}
-                            className="h-8 w-8 rounded-xl flex items-center justify-center text-gray-600 hover:bg-[#f4f1e8]"
+                            className="h-8 w-8 rounded-xl flex items-center justify-center text-gray-600 hover:bg-cream-200"
                             aria-label="Decrease portions"
                         >
                             <Minus size={14}/>
@@ -285,7 +285,7 @@ export function RecipeDetail() {
                                 setBatchPortions((p) => Math.min(24, p + 1));
                                 setAddedToBatch(false);
                             }}
-                            className="h-8 w-8 rounded-xl flex items-center justify-center text-gray-600 hover:bg-[#f4f1e8]"
+                            className="h-8 w-8 rounded-xl flex items-center justify-center text-gray-600 hover:bg-cream-200"
                             aria-label="Increase portions"
                         >
                             <Plus size={14}/>
@@ -332,12 +332,12 @@ export function RecipeDetail() {
             {/* ── TWO-COLUMN INGREDIENTS + INSTRUCTIONS ── */}
             <div className="grid lg:grid-cols-[320px_1fr] gap-6 items-start">
                 {/* Ingredients Column */}
-                <section className="rounded-3xl bg-white border-2 border-[#ebe6d8] shadow-[0_4px_0_#ebe6d8] p-5 space-y-4">
+                <section className="rounded-3xl bg-white border border-cream-300 shadow-card p-5 space-y-4">
                     <div className="flex items-center justify-between gap-2">
                         <h2 className="font-display text-xl font-bold text-gray-900">
                             Ingredients
                         </h2>
-                        <span className="text-xs font-bold text-gray-400">
+                        <span className="text-xs font-semibold text-gray-500">
                             {recipe.recipe_ingredients?.length ?? 0} items
                         </span>
                     </div>
@@ -349,10 +349,10 @@ export function RecipeDetail() {
                                 key={factor}
                                 type="button"
                                 onClick={() => setScaleFactor(factor)}
-                                className={`px-2.5 py-1 rounded-xl text-xs font-bold border-2 transition-all ${
+                                className={`px-2.5 py-1 rounded-xl text-xs font-semibold border transition-all ${
                                     scaleFactor === factor
-                                        ? "bg-primary-500 border-primary-600 text-white shadow-[0_2px_0_#137b3b]"
-                                        : "bg-[#fbf8f1] border-[#ebe6d8] text-gray-600 hover:border-primary-300"
+                                        ? "bg-primary-500 border-primary-600 text-white"
+                                        : "bg-cream-100 border-cream-300 text-gray-600 hover:border-primary-300"
                                 }`}
                             >
                                 {factor}×
@@ -360,7 +360,7 @@ export function RecipeDetail() {
                         ))}
                     </div>
 
-                    <ul className="space-y-2 divide-y divide-[#f4efe3]">
+                    <ul className="space-y-2 divide-y divide-cream-200">
                         {recipe.recipe_ingredients?.map((ri) => {
                             const checked = checkedIngs.has(ri.id);
                             return (
@@ -378,16 +378,16 @@ export function RecipeDetail() {
                                             label={ri.ingredient_name}
                                         />
                                     </div>
-                                    <span className={checked ? "line-through text-gray-400" : "text-gray-800"}>
+                                    <span className={checked ? "line-through text-gray-500" : "text-gray-800"}>
                                         <span className="font-bold">
                                             {scaledQty(ri.quantity)} {ri.unit}
                                         </span>{" "}
                                         <span>{ri.ingredient_name}</span>
                                         {ri.prep_note && (
-                                            <span className="text-gray-400">, {ri.prep_note}</span>
+                                            <span className="text-gray-500">, {ri.prep_note}</span>
                                         )}
                                         {ri.is_optional && (
-                                            <span className="ml-1 text-xs text-gray-400">(optional)</span>
+                                            <span className="ml-1 text-xs text-gray-500">(optional)</span>
                                         )}
                                     </span>
                                 </li>
@@ -403,14 +403,14 @@ export function RecipeDetail() {
                             Instructions
                         </h2>
                         {steps.length > 0 && (
-                            <span className="text-xs font-bold text-gray-500">
+                            <span className="text-xs font-semibold text-gray-500">
                                 {completedSteps.size}/{steps.length} done
                             </span>
                         )}
                     </div>
 
                     {steps.length > 0 && completedSteps.size > 0 && (
-                        <div className="h-2.5 bg-[#e8e2d2] rounded-full overflow-hidden">
+                        <div className="h-2.5 bg-cream-300 rounded-full overflow-hidden">
                             <motion.div
                                 className="h-full bg-gradient-to-r from-primary-400 to-primary-600 rounded-full"
                                 initial={false}
@@ -428,10 +428,10 @@ export function RecipeDetail() {
                                     key={step.id}
                                     onClick={() => toggleStep(step.step_number)}
                                     className={[
-                                        "flex gap-3.5 p-4 rounded-3xl border-2 cursor-pointer transition-all",
+                                        "flex gap-3.5 p-4 rounded-3xl border cursor-pointer transition-all",
                                         done
                                             ? "bg-primary-50/50 border-primary-200 opacity-75"
-                                            : "bg-white border-[#ebe6d8] shadow-[0_3px_0_#ebe6d8] hover:border-primary-300",
+                                            : "bg-white border-cream-300 shadow-card hover:border-primary-300",
                                     ].join(" ")}
                                 >
                                     <div className="pt-0.5">
@@ -449,7 +449,7 @@ export function RecipeDetail() {
                                                 Step {step.step_number}
                                             </span>
                                             {step.duration_min != null && step.duration_min > 0 && (
-                                                <span className="text-xs font-bold text-gray-500 bg-[#f4f1e8] px-2 py-0.5 rounded-lg">
+                                                <span className="text-xs font-semibold text-gray-500 bg-cream-200 px-2 py-0.5 rounded-lg">
                                                     {step.duration_min}m
                                                 </span>
                                             )}
@@ -459,7 +459,7 @@ export function RecipeDetail() {
                                         </div>
                                         <p
                                             className={`text-[15px] leading-relaxed ${
-                                                done ? "text-gray-400 line-through" : "text-gray-800"
+                                                done ? "text-gray-500 line-through" : "text-gray-800"
                                             }`}
                                         >
                                             {step.instruction}
@@ -471,7 +471,7 @@ export function RecipeDetail() {
                     </div>
 
                     {/* Cooking Memory / Feedback */}
-                    <div className="rounded-3xl bg-white border-2 border-[#ebe6d8] shadow-[0_3px_0_#ebe6d8] p-5 mt-4">
+                    <div className="rounded-3xl bg-white border border-cream-300 shadow-card p-5 mt-4">
                         <CookingFeedback key={recipe.id} meal={memory} recipeId={recipe.id}/>
                     </div>
                 </section>

@@ -28,7 +28,7 @@ export function NavBar() {
         <>
             <nav
                 aria-label="Main navigation"
-                className="hidden lg:block fixed top-0 left-0 right-0 z-50 bg-[#fffdf7]/95 backdrop-blur border-b-2 border-[#ebe6d8]"
+                className="hidden lg:block fixed top-0 left-0 right-0 z-50 bg-cream-50/95 backdrop-blur border-b border-cream-300"
             >
                 <div className="max-w-6xl mx-auto px-4 flex items-center justify-between h-16">
                     <Link to="/" className="flex items-center gap-2.5 group">
@@ -49,15 +49,15 @@ export function NavBar() {
                                 className={({isActive}) =>
                                     `relative flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold transition-all ${
                                         isActive
-                                            ? "bg-primary-100 text-primary-800 border-2 border-primary-300 shadow-[0_2px_0_#7eeba5]"
-                                            : "text-gray-600 border-2 border-transparent hover:bg-white hover:border-[#ebe6d8] hover:text-gray-900"
+                                            ? "bg-primary-100 text-primary-800 border border-primary-300"
+                                            : "text-gray-600 border border-transparent hover:bg-white hover:border-cream-300 hover:text-gray-900"
                                     }`
                                 }
                             >
                                 <Icon size={16}/>
                                 {label}
                                 {to === "/shop" && uncheckedShop > 0 && (
-                                    <span className="ml-0.5 rounded-full bg-flame-500 text-white text-[10px] font-bold px-1.5 py-0.2 leading-4">
+                                    <span className="ml-0.5 rounded-full bg-flame-500 text-white text-[11px] font-bold px-1.5 py-0.2 leading-4">
                                         {uncheckedShop}
                                     </span>
                                 )}
@@ -68,10 +68,10 @@ export function NavBar() {
                             aria-label="Settings"
                             title="Settings"
                             className={({isActive}) =>
-                                `ml-2 p-2.5 rounded-xl border-2 transition-all ${
+                                `ml-2 p-2.5 rounded-xl border transition-all ${
                                     isActive
                                         ? "bg-primary-100 border-primary-300 text-primary-800"
-                                        : "border-transparent text-gray-500 hover:bg-white hover:border-[#ebe6d8] hover:text-gray-800"
+                                        : "border-transparent text-gray-500 hover:bg-white hover:border-cream-300 hover:text-gray-800"
                                 }`
                             }
                         >
@@ -81,12 +81,14 @@ export function NavBar() {
                 </div>
             </nav>
 
-            <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-[#fffdf7]/95 backdrop-blur border-b-2 border-[#ebe6d8] h-14 flex items-center justify-between px-4">
+            <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-cream-50/95 backdrop-blur border-b border-cream-300 h-14 flex items-center justify-between px-4">
                 <Link to="/" className="flex items-center gap-2 font-display font-bold text-lg text-gray-900">
                     <span className="brand-mark">
                         <ChefHat size={18}/>
                     </span>
-                    Meal<span className="text-primary-600">Craft</span>
+                    <span>
+                        Meal<span className="text-primary-600">Craft</span>
+                    </span>
                 </Link>
                 <NavLink
                     to="/settings"
@@ -101,7 +103,7 @@ export function NavBar() {
 
             <nav
                 aria-label="Mobile navigation"
-                className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur border-t-2 border-[#ebe6d8] safe-area-bottom"
+                className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur border-t border-cream-300 safe-area-bottom"
             >
                 <div className="grid grid-cols-5 h-16">
                     {navItems.map(({to, label, icon: Icon}) => (
@@ -110,7 +112,7 @@ export function NavBar() {
                             to={to}
                             end={to === "/"}
                             className={({isActive}) =>
-                                `relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors ${
+                                `relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
                                     isActive ? "text-primary-600" : "text-gray-500"
                                 }`
                             }
@@ -118,7 +120,7 @@ export function NavBar() {
                             <Icon size={20}/>
                             {label}
                             {to === "/shop" && uncheckedShop > 0 && (
-                                <span className="absolute top-1.5 right-3 rounded-full bg-flame-500 text-white text-[9px] font-bold px-1.5 leading-4">
+                                <span className="absolute top-1.5 right-3 rounded-full bg-flame-500 text-white text-[11px] font-bold px-1.5 leading-4">
                                     {uncheckedShop}
                                 </span>
                             )}

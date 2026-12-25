@@ -39,7 +39,6 @@ import type {BatchCadence} from "@/types";
 
 const CADENCE_PRESETS: {
     cadence: BatchCadence;
-    emoji: string;
     label: string;
     defaultName: string;
     targetDays: number;
@@ -47,7 +46,6 @@ const CADENCE_PRESETS: {
 }[] = [
     {
         cadence: "big",
-        emoji: "🥘",
         label: "Big Prep",
         defaultName: "Main Prep (Sun–Wed)",
         targetDays: 4,
@@ -55,7 +53,6 @@ const CADENCE_PRESETS: {
     },
     {
         cadence: "small",
-        emoji: "⚡",
         label: "Small Refresh",
         defaultName: "Mid-Week Refresh",
         targetDays: 3,
@@ -63,7 +60,6 @@ const CADENCE_PRESETS: {
     },
     {
         cadence: "custom",
-        emoji: "✨",
         label: "Custom",
         defaultName: "Prep Batch",
         targetDays: 4,
@@ -158,7 +154,7 @@ export function BatchHome() {
                                 autoFocus
                                 value={draftName}
                                 onChange={(e) => setDraftName(e.target.value)}
-                                className="rounded-xl border-2 border-primary-400 bg-white px-3 py-1.5 text-xl font-bold text-gray-900 focus:outline-none"
+                                className="rounded-xl border border-primary-400 bg-white px-3 py-1.5 text-xl font-bold text-gray-900 focus:outline-none"
                             />
                             <Button size="sm" type="submit">
                                 <Check size={14}/> Save
@@ -176,7 +172,7 @@ export function BatchHome() {
                                 <button
                                     type="button"
                                     onClick={startRename}
-                                    className="p-1.5 rounded-xl text-gray-400 hover:text-primary-700 hover:bg-white transition-colors"
+                                    className="p-1.5 rounded-xl text-gray-500 hover:text-primary-700 hover:bg-white transition-colors"
                                     title="Rename batch"
                                 >
                                     <Pencil size={15}/>
@@ -192,13 +188,13 @@ export function BatchHome() {
                                 <strong className="text-gray-900">{batch.dish_count}</strong>{" "}
                                 {batch.dish_count === 1 ? "dish" : "dishes"}
                             </span>
-                            <span className="text-gray-300">•</span>
+                            <span className="text-gray-500">•</span>
                             <span>
                                 <strong className="text-gray-900">{batch.total_servings}</strong>{" "}
                                 {batch.total_servings === 1 ? "portion" : "portions"}
                             </span>
-                            <span className="text-gray-300">•</span>
-                            <div className="inline-flex items-center gap-1 rounded-full bg-white border border-[#e5dfd0] px-2.5 py-0.5 text-xs font-bold text-gray-700">
+                            <span className="text-gray-500">•</span>
+                            <div className="inline-flex items-center gap-1 rounded-full bg-white border border-cream-300 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
                                 {[3, 4, 5, 7].map((d) => (
                                     <button
                                         key={d}
@@ -239,7 +235,7 @@ export function BatchHome() {
                                     body: {status: batch.status === "active" ? "archived" : "active"},
                                 })
                             }
-                            className="p-2 rounded-xl border-2 border-transparent text-gray-400 hover:border-[#ebe6d8] hover:bg-white hover:text-gray-800 transition-all"
+                            className="p-2 rounded-xl border border-transparent text-gray-500 hover:border-cream-300 hover:bg-white hover:text-gray-800 transition-all"
                             title={batch.status === "active" ? "Archive finished batch" : "Restore batch"}
                         >
                             <Archive size={16}/>
@@ -249,15 +245,15 @@ export function BatchHome() {
             </header>
 
             {error && (
-                <p role="alert" className="text-sm text-red-600 bg-red-50 border-2 border-red-200 rounded-2xl p-4">
+                <p role="alert" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-2xl p-4">
                     {error.message}
                 </p>
             )}
 
             {isLoading && (
                 <div className="grid sm:grid-cols-2 gap-4 animate-pulse">
-                    <div className="h-64 rounded-3xl bg-white border-2 border-[#ebe6d8]"/>
-                    <div className="h-64 rounded-3xl bg-white border-2 border-[#ebe6d8]"/>
+                    <div className="h-64 rounded-3xl bg-white border border-cream-300"/>
+                    <div className="h-64 rounded-3xl bg-white border border-cream-300"/>
                 </div>
             )}
 
@@ -269,8 +265,8 @@ export function BatchHome() {
                     className="tactile-panel overflow-hidden grid md:grid-cols-12"
                 >
                     <div className="md:col-span-6 p-7 sm:p-9 flex flex-col justify-center space-y-4">
-                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary-100 text-primary-800 px-3 py-1 text-xs font-bold">
-                            ✨ Fresh Prep Batch
+                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary-100 text-primary-800 px-3 py-1 text-xs font-semibold">
+                            Fresh Prep Batch
                         </span>
                         <h2 className="text-3xl sm:text-4xl kitchen-title text-gray-900 leading-tight">
                             Let’s cook once &amp; eat great all week.
@@ -293,7 +289,7 @@ export function BatchHome() {
                             </Button>
                         </div>
                     </div>
-                    <div className="md:col-span-6 min-h-[240px] bg-[#fff8ec]">
+                    <div className="md:col-span-6 min-h-[240px] bg-cream-100">
                         <img
                             src="/art/hero-kitchen.jpg"
                             alt="Meal prep containers illustration"
@@ -329,7 +325,7 @@ export function BatchHome() {
                                     {/* Appetizing Gouache Food Cover */}
                                     <Link
                                         to={`/recipes/${meal.recipe_id}`}
-                                        className="relative block aspect-[16/10] overflow-hidden bg-[#fff8ec]"
+                                        className="relative block aspect-[16/10] overflow-hidden bg-cream-100"
                                     >
                                         <DishThumb
                                             title={meal.recipe.title}
@@ -340,17 +336,17 @@ export function BatchHome() {
                                         />
                                         <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 via-black/15 to-transparent"/>
                                         <div className="absolute bottom-2.5 left-3 right-3 flex flex-wrap items-center gap-1.5">
-                                            <span className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2.5 py-0.5 text-xs font-bold text-gray-800 shadow-sm">
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2.5 py-0.5 text-xs font-semibold text-gray-800 shadow-sm">
                                                 <Clock size={11} className="text-flame-500"/>
                                                 {meal.recipe.total_time_min}m
                                             </span>
                                             {meal.recipe.protein_g && (
-                                                <span className="rounded-full bg-primary-500/95 backdrop-blur px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
+                                                <span className="rounded-full bg-primary-500/95 backdrop-blur px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm">
                                                     {Math.round(meal.recipe.protein_g)}g protein
                                                 </span>
                                             )}
                                             {meal.recipe.calories_per_serving && (
-                                                <span className="rounded-full bg-white/90 backdrop-blur px-2.5 py-0.5 text-xs font-bold text-gray-700 shadow-sm">
+                                                <span className="rounded-full bg-white/90 backdrop-blur px-2.5 py-0.5 text-xs font-semibold text-gray-700 shadow-sm">
                                                     {meal.recipe.calories_per_serving} cal
                                                 </span>
                                             )}
@@ -371,7 +367,7 @@ export function BatchHome() {
                                                                 ),
                                                         });
                                                     }}
-                                                    className={`inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2.5 py-1.5 text-[11px] font-bold text-gray-700 hover:text-flame-600 shadow-sm transition-all ${
+                                                    className={`inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur px-2.5 py-1.5 text-[11px] font-semibold text-gray-700 hover:text-flame-600 shadow-sm transition-all ${
                                                         paintingRecipeId === meal.recipe_id || !meal.recipe.image_url
                                                             ? "opacity-100"
                                                             : "opacity-0 group-hover:opacity-100 focus:opacity-100"
@@ -421,11 +417,11 @@ export function BatchHome() {
                                             </p>
                                         </div>
 
-                                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#f4f1e8]">
-                                            <span className="text-xs font-bold uppercase tracking-wide text-gray-400">
+                                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-cream-200">
+                                            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                                                 Prepping
                                             </span>
-                                            <div className="inline-flex items-center rounded-xl border-2 border-[#e5dfd0] bg-[#faf7ee] shadow-[0_2px_0_#e5dfd0]">
+                                            <div className="inline-flex items-center rounded-xl border border-cream-300 bg-cream-100">
                                                 <motion.button
                                                     type="button"
                                                     whileTap={{scale: 0.85}}
@@ -438,7 +434,7 @@ export function BatchHome() {
                                                             servings: Math.max(0.5, meal.servings - 1),
                                                         })
                                                     }
-                                                    className="p-1.5 text-gray-700 hover:bg-white rounded-l-lg disabled:opacity-30"
+                                                    className="h-10 w-10 inline-flex items-center justify-center text-gray-700 hover:bg-white rounded-l-lg disabled:opacity-30"
                                                 >
                                                     <Minus size={14}/>
                                                 </motion.button>
@@ -457,7 +453,7 @@ export function BatchHome() {
                                                             servings: Math.min(24, meal.servings + 1),
                                                         })
                                                     }
-                                                    className="p-1.5 text-gray-700 hover:bg-white rounded-r-lg disabled:opacity-30"
+                                                    className="h-10 w-10 inline-flex items-center justify-center text-gray-700 hover:bg-white rounded-r-lg disabled:opacity-30"
                                                 >
                                                     <Plus size={14}/>
                                                 </motion.button>
@@ -470,12 +466,12 @@ export function BatchHome() {
                     </div>
 
                     {/* Shared Prep Strip + Add More Controls */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#faf7ee] border-2 border-[#ebe6d8] px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cream-100 border border-cream-300 px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                             {batch.shared_ingredients.length > 0 ? (
                                 <>
                                     <span className="font-bold text-primary-800 mr-0.5">
-                                        🤝 Shared ingredients:
+                                        Shared ingredients:
                                     </span>
                                     {batch.shared_ingredients.map((ing) => (
                                         <span
@@ -502,7 +498,7 @@ export function BatchHome() {
                                 <Plus size={13}/> From Library
                             </Button>
                             <Link to="/discover">
-                                <Button type="button" size="sm" variant="secondary">
+                                <Button type="button" size="sm" variant="outline">
                                     <Sparkles size={13}/> Find complementary dish
                                 </Button>
                             </Link>
@@ -517,9 +513,9 @@ export function BatchHome() {
                     {/* Shop Card */}
                     <Link
                         to="/shop"
-                        className="workflow-card p-0 overflow-hidden flex items-stretch group bg-gradient-to-br from-white via-white to-sky-50/80"
+                        className="workflow-card p-0 overflow-hidden flex items-stretch group"
                     >
-                        <div className="w-28 sm:w-32 shrink-0 bg-[#fff8ec] overflow-hidden border-r-2 border-[#ebe6d8]">
+                        <div className="w-28 sm:w-32 shrink-0 bg-cream-100 overflow-hidden border-r border-cream-300">
                             <img
                                 src="/art/hero-shop.jpg"
                                 alt=""
@@ -543,15 +539,15 @@ export function BatchHome() {
                                     {batch.shop_summary.consolidated ? " · smart rounded" : ""}.
                                 </p>
                                 {shopTotal > 0 && (
-                                    <div className="h-2 bg-[#ebe6d8] rounded-full overflow-hidden">
+                                    <div className="h-2 bg-cream-300 rounded-full overflow-hidden">
                                         <div
-                                            className="h-full bg-sky-500 rounded-full transition-all"
+                                            className="h-full bg-primary-500 rounded-full transition-all"
                                             style={{width: `${shopPct}%`}}
                                         />
                                     </div>
                                 )}
                             </div>
-                            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-700">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700">
                                 {shopChecked === shopTotal && shopTotal > 0 ? "List complete!" : "Open shopping list"}
                                 <ArrowRight size={14} className="transition-transform group-hover:translate-x-1"/>
                             </span>
@@ -561,9 +557,9 @@ export function BatchHome() {
                     {/* Cook Card */}
                     <Link
                         to="/cook"
-                        className="workflow-card p-0 overflow-hidden flex items-stretch group bg-gradient-to-br from-white via-white to-flame-50/80"
+                        className="workflow-card p-0 overflow-hidden flex items-stretch group"
                     >
-                        <div className="w-28 sm:w-32 shrink-0 bg-[#fff8ec] overflow-hidden border-r-2 border-[#ebe6d8]">
+                        <div className="w-28 sm:w-32 shrink-0 bg-cream-100 overflow-hidden border-r border-cream-300">
                             <img
                                 src="/art/hero-cook.jpg"
                                 alt=""
@@ -596,15 +592,15 @@ export function BatchHome() {
                                             : "Parallel oven + stove guide with timers."}
                                 </p>
                                 {batch.prep_ready && prepStepsTotal > 0 && (
-                                    <div className="h-2 bg-[#ebe6d8] rounded-full overflow-hidden">
+                                    <div className="h-2 bg-cream-300 rounded-full overflow-hidden">
                                         <div
-                                            className="h-full bg-flame-500 rounded-full transition-all"
+                                            className="h-full bg-primary-500 rounded-full transition-all"
                                             style={{width: `${prepPct}%`}}
                                         />
                                     </div>
                                 )}
                             </div>
-                            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-flame-600">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-flame-600">
                                 {batch.prep_ready
                                     ? "Start Focus Cook"
                                     : batch.prep_stale
@@ -627,7 +623,7 @@ export function BatchHome() {
                 <div className="space-y-6">
                     {/* Existing Batches */}
                     <div className="space-y-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                             Active Batches
                         </p>
                         {activeBatches.map((b) => {
@@ -640,10 +636,10 @@ export function BatchHome() {
                                         setSelectedBatchId(b.id);
                                         setBatchDrawerOpen(false);
                                     }}
-                                    className={`w-full text-left rounded-2xl border-2 p-3.5 transition-all flex items-center justify-between gap-2 ${
+                                    className={`w-full text-left rounded-2xl border p-3.5 transition-all flex items-center justify-between gap-2 ${
                                         selected
-                                            ? "bg-primary-50 border-primary-400 shadow-[0_2px_0_#7eeba5]"
-                                            : "bg-white border-[#ebe6d8] hover:border-primary-300"
+                                            ? "bg-primary-50 border-primary-400"
+                                            : "bg-white border-cream-300 hover:border-primary-300"
                                     }`}
                                 >
                                     <div>
@@ -659,7 +655,7 @@ export function BatchHome() {
 
                         {archivedBatches.length > 0 && (
                             <div className="pt-2 space-y-2">
-                                <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                                     Archived
                                 </p>
                                 {archivedBatches.map((b) => (
@@ -670,11 +666,11 @@ export function BatchHome() {
                                             setSelectedBatchId(b.id);
                                             setBatchDrawerOpen(false);
                                         }}
-                                        className="w-full text-left rounded-2xl border-2 border-[#ebe6d8] bg-white/70 p-3 hover:border-gray-300 flex items-center justify-between"
+                                        className="w-full text-left rounded-2xl border border-cream-300 bg-white/70 p-3 hover:border-gray-300 flex items-center justify-between"
                                     >
                                         <div>
                                             <p className="font-semibold text-sm text-gray-700">{b.name}</p>
-                                            <p className="text-xs text-gray-400">
+                                            <p className="text-xs text-gray-500">
                                                 {b.dish_count} dishes · {b.total_servings} portions
                                             </p>
                                         </div>
@@ -686,8 +682,8 @@ export function BatchHome() {
                     </div>
 
                     {/* New Batch Form */}
-                    <form onSubmit={handleCreateBatch} className="space-y-3 pt-4 border-t-2 border-[#ebe6d8]">
-                        <p className="text-xs font-bold uppercase tracking-wider text-primary-700">
+                    <form onSubmit={handleCreateBatch} className="space-y-3 pt-4 border-t border-cream-300">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-primary-700">
                             Start a New Batch
                         </p>
                         <div className="grid grid-cols-3 gap-2">
@@ -700,14 +696,13 @@ export function BatchHome() {
                                         setNewName(preset.defaultName);
                                         setNewDays(preset.targetDays);
                                     }}
-                                    className={`rounded-xl border-2 p-2.5 text-left transition-all ${
+                                    className={`rounded-xl border p-2.5 text-left transition-all ${
                                         newCadence === preset.cadence
                                             ? "bg-primary-50 border-primary-400"
-                                            : "bg-white border-[#ebe6d8] hover:border-primary-200"
+                                            : "bg-white border-cream-300 hover:border-primary-200"
                                     }`}
                                 >
-                                    <div className="text-base">{preset.emoji}</div>
-                                    <div className="text-xs font-bold text-gray-900 mt-0.5">{preset.label}</div>
+                                    <div className="text-xs font-semibold text-gray-900">{preset.label}</div>
                                 </button>
                             ))}
                         </div>
@@ -716,20 +711,20 @@ export function BatchHome() {
                             value={newName}
                             onChange={(e) => setNewName(e.target.value)}
                             placeholder="Batch name"
-                            className="w-full rounded-xl border-2 border-[#e5dfd0] bg-white px-3 py-2 text-sm font-medium focus:border-primary-400 focus:outline-none"
+                            className="w-full rounded-xl border border-cream-300 bg-white px-3 py-2 text-sm font-medium focus:border-primary-400 focus:outline-none"
                         />
                         <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-gray-600">Days covered</span>
+                            <span className="text-xs font-semibold text-gray-600">Days covered</span>
                             <div className="flex gap-1.5">
                                 {[2, 3, 4, 5, 7].map((d) => (
                                     <button
                                         key={d}
                                         type="button"
                                         onClick={() => setNewDays(d)}
-                                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border-2 ${
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
                                             newDays === d
                                                 ? "bg-primary-500 border-primary-600 text-white"
-                                                : "bg-white border-[#ebe6d8] text-gray-600"
+                                                : "bg-white border-cream-300 text-gray-600"
                                         }`}
                                     >
                                         {d}d
@@ -754,28 +749,28 @@ export function BatchHome() {
                 <div className="space-y-4">
                     <div className="flex items-center gap-2">
                         <div className="relative flex-1">
-                            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"/>
+                            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"/>
                             <input
                                 value={librarySearch}
                                 onChange={(e) => setLibrarySearch(e.target.value)}
                                 placeholder="Search your recipes…"
-                                className="w-full rounded-xl border-2 border-[#e5dfd0] bg-white pl-9 pr-3 py-2 text-sm font-medium focus:border-primary-400 focus:outline-none"
+                                className="w-full rounded-xl border border-cream-300 bg-white pl-9 pr-3 py-2 text-sm font-medium focus:border-primary-400 focus:outline-none"
                             />
                         </div>
                     </div>
 
-                    <div className="flex items-center justify-between rounded-xl bg-[#faf7ee] border border-[#ebe6d8] px-3 py-2">
-                        <span className="text-xs font-bold text-gray-600">Portions to add</span>
+                    <div className="flex items-center justify-between rounded-xl bg-cream-100 border border-cream-300 px-3 py-2">
+                        <span className="text-xs font-semibold text-gray-600">Portions to add</span>
                         <div className="flex gap-1">
                             {[2, 3, 4, 6].map((n) => (
                                 <button
                                     key={n}
                                     type="button"
                                     onClick={() => setPickerServings(n)}
-                                    className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
                                         pickerServings === n
                                             ? "bg-primary-500 text-white"
-                                            : "bg-white text-gray-600 border border-[#e5dfd0]"
+                                            : "bg-white text-gray-600 border border-cream-300"
                                     }`}
                                 >
                                     {n}
@@ -804,7 +799,7 @@ export function BatchHome() {
                                             {onSuccess: () => setLibraryDrawerOpen(false)}
                                         )
                                     }
-                                    className="group w-full text-left rounded-2xl border-2 border-[#ebe6d8] bg-white p-2.5 hover:border-primary-400 hover:shadow-[0_3px_0_#b7f5cc] transition-all flex items-center gap-3"
+                                    className="group w-full text-left rounded-2xl border border-cream-300 bg-white p-2.5 hover:border-primary-400 hover:shadow-md transition-all flex items-center gap-3"
                                 >
                                     <DishThumb
                                         title={recipe.title}
@@ -820,7 +815,7 @@ export function BatchHome() {
                                             {recipe.total_time_min}m · {recipe.difficulty}
                                         </p>
                                     </div>
-                                    <span className="shrink-0 rounded-xl bg-primary-100 text-primary-800 px-2.5 py-1 text-xs font-bold">
+                                    <span className="shrink-0 rounded-xl bg-primary-100 text-primary-800 px-2.5 py-1 text-xs font-semibold">
                                         + Add
                                     </span>
                                 </button>

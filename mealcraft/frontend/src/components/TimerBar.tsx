@@ -9,10 +9,10 @@ export function TimerBar() {
     return (
         <div
             aria-label="Active kitchen timers"
-            className="sticky top-14 lg:top-16 z-40 border-b-2 border-butter-300 bg-butter-50/95 backdrop-blur px-4 py-2"
+            className="sticky top-14 lg:top-16 z-40 border-b border-butter-300 bg-butter-50/95 backdrop-blur px-4 py-2"
         >
-            <div className="max-w-6xl mx-auto flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-amber-900 mr-1">
+            <div className="max-w-6xl mx-auto flex items-center gap-2 overflow-x-auto sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-900 mr-1">
                     <Timer size={14} className="text-flame-500"/>
                     Timers
                 </span>
@@ -25,7 +25,7 @@ export function TimerBar() {
                         <div
                             key={timer.id}
                             className={[
-                                "relative overflow-hidden inline-flex items-center gap-2 rounded-full border-2 px-3 py-1 text-xs shadow-sm transition-all",
+                                "relative overflow-hidden shrink-0 inline-flex items-center rounded-full border pl-3.5 pr-1 text-xs transition-all",
                                 timer.done
                                     ? "bg-flame-500 border-flame-700 text-white animate-bounce"
                                     : "bg-white border-butter-300 text-gray-900",
@@ -37,49 +37,53 @@ export function TimerBar() {
                                     style={{width: `${pct}%`}}
                                 />
                             )}
-                            <span className="relative flex items-center gap-1.5">
+                            <span className="relative flex items-center gap-1">
                                 {timer.done && <BellRing size={13}/>}
                                 <span className="font-bold max-w-[140px] truncate">{timer.label}</span>
-                                <span className="font-display font-bold text-sm tabular-nums">
+                                <span className="font-display font-bold text-base tabular-nums px-1">
                                     {timer.done ? "DONE!" : formatCountdown(timer.remainingSeconds)}
                                 </span>
                                 {!timer.done && (
                                     <button
                                         onClick={() => toggleTimer(timer.id)}
-                                        className="p-1 rounded-full hover:bg-gray-100 text-gray-700"
+                                        className="h-10 w-10 inline-flex items-center justify-center rounded-full hover:bg-cream-200 text-gray-700"
                                         title={timer.running ? "Pause" : "Resume"}
+                                        aria-label={timer.running ? "Pause" : "Resume"}
                                     >
-                                        {timer.running ? <Pause size={12}/> : <Play size={12}/>}
+                                        {timer.running ? <Pause size={16}/> : <Play size={16}/>}
                                     </button>
                                 )}
                                 <button
                                     onClick={() => addMinute(timer.id)}
-                                    className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-bold ${
+                                    className={`h-10 px-2 inline-flex items-center rounded-full font-bold ${
                                         timer.done ? "hover:bg-flame-600" : "hover:bg-gray-100 text-gray-700"
                                     }`}
                                     title="Add 1 minute"
+                                    aria-label="Add 1 minute"
                                 >
-                                    <Plus size={10}/>1m
+                                    <Plus size={12}/>1m
                                 </button>
                                 <button
                                     onClick={() => resetTimer(timer.id)}
-                                    className={`p-1 rounded-full ${
+                                    className={`h-10 w-9 inline-flex items-center justify-center rounded-full ${
                                         timer.done ? "hover:bg-flame-600" : "hover:bg-gray-100 text-gray-500"
                                     }`}
                                     title="Reset timer"
+                                    aria-label="Reset timer"
                                 >
-                                    <RotateCcw size={11}/>
+                                    <RotateCcw size={14}/>
                                 </button>
                                 <button
                                     onClick={() => dismissTimer(timer.id)}
-                                    className={`p-1 rounded-full ${
+                                    className={`h-10 w-9 inline-flex items-center justify-center rounded-full ${
                                         timer.done
                                             ? "hover:bg-flame-600 text-white"
-                                            : "hover:bg-red-50 text-gray-400 hover:text-red-600"
+                                            : "hover:bg-red-50 text-gray-500 hover:text-red-600"
                                     }`}
                                     title="Dismiss timer"
+                                    aria-label="Dismiss timer"
                                 >
-                                    <X size={12}/>
+                                    <X size={16}/>
                                 </button>
                             </span>
                         </div>

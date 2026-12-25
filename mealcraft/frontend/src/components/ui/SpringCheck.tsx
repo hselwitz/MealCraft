@@ -1,51 +1,47 @@
 import {motion} from "framer-motion";
 
-interface SpringCheckProps {
+type CheckSize = "sm" | "md" | "lg";
+type CheckAccent = "primary" | "sky" | "flame";
+
+interface CheckMarkProps {
     checked: boolean;
-    onChange: () => void;
-    size?: "sm" | "md" | "lg";
-    accent?: "primary" | "sky" | "flame";
-    label?: string;
+    size?: CheckSize;
+    accent?: CheckAccent;
 }
 
-const SIZE_CLS = {
+const SIZE_CLS: Record<CheckSize, string> = {
     sm: "h-5 w-5",
     md: "h-6 w-6",
     lg: "h-7 w-7",
 };
 
-const ACCENT_CLS = {
-    primary: "bg-primary-500 border-primary-600 shadow-[0_2px_0_#137b3b]",
-    sky: "bg-sky-500 border-sky-600 shadow-[0_2px_0_#0369a1]",
-    flame: "bg-flame-500 border-flame-600 shadow-[0_2px_0_#ba290c]",
+// Invisible padding that brings every size up to a 44px tap target.
+const HIT_AREA_CLS: Record<CheckSize, string> = {
+    sm: "-m-3 p-3",
+    md: "-m-2.5 p-2.5",
+    lg: "-m-2 p-2",
 };
 
-export function SpringCheck({
-    checked,
-    onChange,
-    size = "md",
-    accent = "primary",
-    label,
-}: SpringCheckProps) {
+const ACCENT_CLS: Record<CheckAccent, string> = {
+    primary: "bg-primary-500 border-primary-600",
+    sky: "bg-sky-700 border-sky-800",
+    flame: "bg-flame-500 border-flame-600",
+};
+
+/** The circle on its own, for rows that are already a checkbox. */
+export function CheckMark({checked, size = "md", accent = "primary"}: CheckMarkProps) {
     return (
-        <motion.button
-            type="button"
-            role="checkbox"
-            aria-checked={checked}
-            aria-label={label}
-            whileTap={{scale: 0.84}}
+        <motion.span
+            aria-hidden="true"
+            initial={false}
             animate={{scale: checked ? [1, 1.18, 1] : 1}}
-            transition={{type: "spring", stiffness: 520, damping: 22}}
-            onClick={(e) => {
-                e.stopPropagation();
-                onChange();
-            }}
+            transition={{duration: 0.22}}
             className={[
                 "shrink-0 rounded-full border-2 flex items-center justify-center transition-colors",
                 SIZE_CLS[size],
                 checked
                     ? `${ACCENT_CLS[accent]} text-white`
-                    : "bg-white border-[#d6cfc0] hover:border-primary-400 text-transparent",
+                    : "bg-white border-cream-500 text-transparent",
             ].join(" ")}
         >
             <motion.svg
@@ -64,6 +60,29 @@ export function SpringCheck({
                     strokeLinejoin="round"
                 />
             </motion.svg>
-        </motion.button>
+        </motion.span>
+    );
+}
+
+interface SpringCheckProps extends CheckMarkProps {
+    onChange: () => void;
+    label?: string;
+}
+
+export function SpringCheck({checked, onChange, size = "md", accent = "primary", label}: SpringCheckProps) {
+    return (
+        <button
+            type="button"
+            role="checkbox"
+            aria-checked={checked}
+            aria-label={label}
+            onClick={(e) => {
+                e.stopPropagation();
+                onChange();
+            }}
+            className={`shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${HIT_AREA_CLS[size]}`}
+        >
+            <CheckMark checked={checked} size={size} accent={accent}/>
+        </button>
     );
 }

@@ -9,7 +9,7 @@
     }
 
     body {
-        background-color: #fffdf7;
+        background-color: theme("colors.cream.50");
         color: #1f2421;
     }
 
@@ -21,16 +21,9 @@
 @layer components {
     .app-shell {
         background:
-            radial-gradient(ellipse at 92% 0%, #dcfce7 0%, transparent 38%),
-            radial-gradient(ellipse at 4% 12%, #fff1e6 0%, transparent 34%),
-            #fffdf7;
-    }
-
-    .kitchen-hero {
-        @apply relative flex items-center justify-between gap-5 rounded-3xl border-2 p-6 sm:p-8;
-        border-color: #e6e0ce;
-        background: linear-gradient(135deg, #f3fdf6 0%, #fffbf0 55%, #fff3e8 100%);
-        box-shadow: 0 4px 0 #e6e0ce;
+            radial-gradient(ellipse at 92% 0%, theme("colors.primary.50") 0%, transparent 38%),
+            radial-gradient(ellipse at 4% 12%, theme("colors.flame.50") 0%, transparent 34%),
+            theme("colors.cream.50");
     }
 
     .kitchen-title {
@@ -40,31 +33,19 @@
     }
 
     .workflow-card {
-        @apply bg-white rounded-2xl border-2 p-5;
-        border-color: #ebe6d8;
-        box-shadow: 0 3px 0 #ebe6d8;
-        transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
-    }
-
-    .workflow-card:hover {
-        border-color: #7eeba5;
-        transform: translateY(-2px);
-        box-shadow: 0 5px 0 #b7f5cc;
-    }
-
-    .workflow-card:active {
-        transform: translateY(1px);
-        box-shadow: 0 1px 0 #b7f5cc;
+        @apply bg-white rounded-2xl border border-cream-300 shadow-card p-5 transition-all hover:border-primary-300 hover:shadow-md;
     }
 
     .tactile-panel {
-        @apply bg-white rounded-2xl border-2;
-        border-color: #ebe6d8;
-        box-shadow: 0 3px 0 #ebe6d8;
+        @apply bg-white rounded-2xl border border-cream-300 shadow-card;
+    }
+
+    .field {
+        @apply w-full rounded-xl border border-cream-500 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 placeholder:font-normal placeholder:text-gray-500 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
     }
 
     .chip-pill {
-        @apply inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-bold transition-all cursor-pointer select-none;
+        @apply inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer select-none;
     }
 
     .chip-pill:active {
@@ -75,9 +56,8 @@
         @apply inline-flex items-center justify-center rounded-xl transition-transform;
         width: 34px;
         height: 34px;
-        background: linear-gradient(135deg, #22c55e, #149c47);
+        background: theme("colors.primary.500");
         color: #ffffff;
-        box-shadow: 0 2px 0 #137b3b;
     }
 }
 
@@ -101,10 +81,6 @@
         scroll-behavior: auto !important;
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
-    }
-    .workflow-card:hover,
-    .workflow-card:active {
-        transform: none;
     }
 }
 

@@ -15,7 +15,7 @@ export function KitchenArt({
 
     return (
         <div
-            className={`overflow-hidden rounded-2xl border-2 border-[#ebe6d8] bg-[#fffdf7] shadow-[0_3px_0_#ebe6d8] ${className}`}
+            className={`overflow-hidden rounded-2xl border border-cream-300 bg-cream-50 shadow-card ${className}`}
         >
             <img
                 src={src}

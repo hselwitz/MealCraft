@@ -286,7 +286,7 @@ export function RecipeEditor({
                             <button
                                 type="button"
                                 onClick={() => setIngredients(ingredients.filter((_, i) => i !== idx))}
-                                className="col-span-1 p-1.5 text-gray-400 hover:text-red-500 justify-self-center"
+                                className="col-span-1 p-1.5 text-gray-500 hover:text-red-500 justify-self-center"
                                 title="Remove ingredient"
                             >
                                 <Trash2 size={14}/>
@@ -337,7 +337,7 @@ export function RecipeEditor({
                                     placeholder="min"
                                     className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-xs bg-white"
                                 />
-                                <span className="text-xs text-gray-400">min</span>
+                                <span className="text-xs text-gray-500">min</span>
                                 <button
                                     type="button"
                                     onClick={() =>
@@ -358,7 +358,7 @@ export function RecipeEditor({
                                 <button
                                     type="button"
                                     onClick={() => setSteps(steps.filter((_, i) => i !== idx))}
-                                    className="ml-auto p-1 text-gray-400 hover:text-red-500"
+                                    className="ml-auto p-1 text-gray-500 hover:text-red-500"
                                     title="Remove step"
                                 >
                                     <Trash2 size={14}/>

@@ -10,25 +10,28 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     children: React.ReactNode;
 }
 
+const disabledFill = "disabled:bg-cream-200 disabled:border-cream-300 disabled:text-gray-500 disabled:shadow-none";
+
+// Only primary and flame are raised, so each screen has one obvious action.
 const variantClasses: Record<Variant, string> = {
     primary:
-        "bg-primary-500 text-white border-2 border-primary-600 shadow-[0_3px_0_#137b3b] hover:bg-primary-600 active:translate-y-[2px] active:shadow-none disabled:bg-primary-200 disabled:border-primary-300 disabled:shadow-none",
+        `bg-primary-500 text-white border-primary-600 shadow-btn-primary hover:bg-primary-600 active:translate-y-[2px] active:shadow-none ${disabledFill}`,
     flame:
-        "bg-flame-500 text-white border-2 border-flame-600 shadow-[0_3px_0_#ba290c] hover:bg-flame-600 active:translate-y-[2px] active:shadow-none disabled:bg-flame-200 disabled:border-flame-300 disabled:shadow-none",
+        `bg-flame-500 text-white border-flame-600 shadow-btn-flame hover:bg-flame-600 active:translate-y-[2px] active:shadow-none ${disabledFill}`,
     secondary:
-        "bg-butter-100 text-amber-950 border-2 border-butter-300 shadow-[0_2px_0_#fcdb64] hover:bg-butter-200 active:translate-y-[1px] active:shadow-none disabled:opacity-50 disabled:shadow-none",
+        `bg-butter-100 text-amber-950 border-butter-300 hover:bg-butter-200 ${disabledFill}`,
     ghost:
-        "bg-transparent text-gray-600 border-2 border-transparent hover:bg-gray-100/80 hover:text-gray-900 disabled:text-gray-300",
+        "bg-transparent text-gray-600 border-transparent hover:bg-cream-200 hover:text-gray-900 disabled:text-gray-400",
     danger:
-        "bg-red-500 text-white border-2 border-red-600 shadow-[0_3px_0_#b91c1c] hover:bg-red-600 active:translate-y-[2px] active:shadow-none disabled:bg-red-200 disabled:shadow-none",
+        `bg-red-600 text-white border-red-700 hover:bg-red-700 ${disabledFill}`,
     outline:
-        "border-2 border-[#e5dfd0] bg-white text-gray-800 shadow-[0_2px_0_#e5dfd0] hover:border-primary-300 hover:bg-primary-50/40 active:translate-y-[1px] active:shadow-none disabled:bg-gray-50 disabled:shadow-none",
+        `border-cream-400 bg-white text-gray-800 hover:border-primary-400 hover:bg-primary-50 ${disabledFill}`,
 };
 
 const sizeClasses: Record<Size, string> = {
-    sm: "px-3 py-1.5 text-xs rounded-xl",
-    md: "px-4 py-2 text-sm rounded-xl",
-    lg: "px-6 py-3 text-base rounded-2xl",
+    sm: "min-h-9 px-3 py-1.5 text-xs rounded-xl",
+    md: "min-h-11 px-4 py-2 text-sm rounded-xl",
+    lg: "min-h-12 px-6 py-3 text-base rounded-2xl",
 };
 
 export function Button({
@@ -45,7 +48,7 @@ export function Button({
             {...props}
             disabled={disabled || loading}
             className={[
-                "inline-flex items-center justify-center gap-2 font-bold transition-all select-none",
+                "inline-flex items-center justify-center gap-2 border font-bold transition-all select-none",
                 "focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-1",
                 "disabled:cursor-not-allowed",
                 variantClasses[variant],

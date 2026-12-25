@@ -1,48 +1,9 @@
 import {Check, Zap} from "lucide-react";
+import {STATIONS} from "@/components/stations";
 import type {PrepStation, PrepTimelineStep} from "@/types";
 
 const LANE_ORDER: PrepStation[] = ["oven", "stove", "prep", "microwave", "pack"];
-
-const LANE_STYLES: Record<
-    PrepStation,
-    { label: string; emoji: string; bar: string; barDone: string; pill: string }
-> = {
-    oven: {
-        label: "Oven",
-        emoji: "🔥",
-        bar: "bg-flame-400 border-flame-600 text-white",
-        barDone: "bg-primary-200 border-primary-400 text-primary-900",
-        pill: "bg-flame-50 text-flame-700",
-    },
-    stove: {
-        label: "Stove",
-        emoji: "🍳",
-        bar: "bg-butter-400 border-amber-600 text-amber-950",
-        barDone: "bg-primary-200 border-primary-400 text-primary-900",
-        pill: "bg-butter-100 text-amber-900",
-    },
-    prep: {
-        label: "Prep",
-        emoji: "🔪",
-        bar: "bg-primary-500 border-primary-700 text-white",
-        barDone: "bg-primary-200 border-primary-400 text-primary-900",
-        pill: "bg-primary-50 text-primary-800",
-    },
-    microwave: {
-        label: "Micro",
-        emoji: "⚡",
-        bar: "bg-violet-500 border-violet-700 text-white",
-        barDone: "bg-primary-200 border-primary-400 text-primary-900",
-        pill: "bg-violet-50 text-violet-800",
-    },
-    pack: {
-        label: "Pack",
-        emoji: "📦",
-        bar: "bg-sky-500 border-sky-700 text-white",
-        barDone: "bg-primary-200 border-primary-400 text-primary-900",
-        pill: "bg-sky-50 text-sky-800",
-    },
-};
+const DONE_BAR = "bg-primary-200 border-primary-400 text-primary-900";
 
 interface PrepSwimlanesProps {
     timeline: PrepTimelineStep[];
@@ -81,29 +42,22 @@ export function PrepSwimlanes({
     }
 
     return (
-        <section className="tactile-panel p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 className="font-display text-lg font-semibold text-gray-900">
-                        Parallel Kitchen Map
-                    </h2>
-                    <p className="text-xs text-gray-500">
-                        See how your oven, stove, and prep overlap. Click any block to jump to that step.
-                    </p>
-                </div>
+        <div className="p-4 sm:p-5 space-y-3">
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+                Pick any block to jump to that step.
                 {savedMin >= 5 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-butter-100 border-2 border-butter-300 px-3 py-1 text-xs font-bold text-amber-950">
-                        <Zap size={13} className="text-amber-600"/>
-                        Parallel cooking saves ~{savedMin} min!
+                    <span className="inline-flex items-center gap-1 font-semibold text-amber-800">
+                        <Zap size={13} aria-hidden="true"/>
+                        Cooking in parallel saves about {savedMin} min
                     </span>
                 )}
-            </div>
+            </p>
 
             <div className="overflow-x-auto pb-1">
                 <div className="min-w-[560px] space-y-2.5">
                     {/* Time axis */}
                     <div className="flex items-center">
-                        <div className="w-24 shrink-0 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                        <div className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                             Station
                         </div>
                         <div className="relative flex-1 h-5">
@@ -111,7 +65,7 @@ export function PrepSwimlanes({
                                 <span
                                     key={m}
                                     style={{left: `${(m / maxEnd) * 100}%`}}
-                                    className="absolute -translate-x-1/2 text-[11px] font-mono font-semibold text-gray-400"
+                                    className="absolute -translate-x-1/2 text-[11px] font-mono font-semibold text-gray-500"
                                 >
                                     {m}m
                                 </span>
@@ -121,7 +75,8 @@ export function PrepSwimlanes({
 
                     {/* Station Swimlanes */}
                     {activeLanes.map((station) => {
-                        const meta = LANE_STYLES[station];
+                        const meta = STATIONS[station];
+                        const Icon = meta.icon;
                         const steps = timeline.filter((s) => s.station === station);
 
                         // Pack overlapping steps in the same station onto separate sub-rows cleanly
@@ -143,19 +98,19 @@ export function PrepSwimlanes({
                             <div key={station} className="flex items-stretch gap-2">
                                 <div className="w-24 shrink-0 flex items-center">
                                     <span
-                                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold ${meta.pill}`}
+                                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-semibold ${meta.pill}`}
                                     >
-                                        <span>{meta.emoji}</span>
+                                        <Icon size={12} aria-hidden="true"/>
                                         {meta.label}
                                     </span>
                                 </div>
-                                <div className="relative flex-1 rounded-xl bg-[#faf7ee] border border-[#ebe6d8] py-1.5 px-0.5 space-y-1.5">
+                                <div className="relative flex-1 rounded-xl bg-cream-100 border border-cream-300 py-1.5 px-0.5 space-y-1.5">
                                     {/* Subtle vertical grid lines */}
                                     {ticks.map((m) => (
                                         <div
                                             key={m}
                                             style={{left: `${(m / maxEnd) * 100}%`}}
-                                            className="pointer-events-none absolute top-0 bottom-0 w-px bg-[#ebe6d8]/70"
+                                            className="pointer-events-none absolute top-0 bottom-0 w-px bg-cream-300/70"
                                         />
                                     ))}
 
@@ -180,8 +135,8 @@ export function PrepSwimlanes({
                                                         }}
                                                         title={`${step.start_min}m–${step.start_min + step.duration_min}m: ${step.task}`}
                                                         className={[
-                                                            "absolute top-0 h-8 rounded-lg border-b-2 px-2 flex items-center gap-1 text-[11px] font-bold truncate transition-all hover:brightness-105 hover:z-10",
-                                                            isDone ? meta.barDone : meta.bar,
+                                                            "absolute top-0 h-8 rounded-lg px-2 flex items-center gap-1 text-[11px] font-semibold truncate transition-all hover:brightness-105 hover:z-10",
+                                                            isDone ? DONE_BAR : meta.bar,
                                                             isHighlighted
                                                                 ? "ring-2 ring-gray-900 ring-offset-1 z-20 scale-[1.02]"
                                                                 : "",
@@ -202,6 +157,6 @@ export function PrepSwimlanes({
                     })}
                 </div>
             </div>
-        </section>
+        </div>
     );
 }

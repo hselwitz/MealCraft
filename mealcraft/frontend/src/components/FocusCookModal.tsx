@@ -11,23 +11,10 @@ import {
     X,
 } from "lucide-react";
 import {ConfettiBurst} from "@/components/ConfettiBurst";
+import {formatOffset, STATIONS} from "@/components/stations";
 import {Button} from "@/components/ui/button";
 import {formatCountdown, useKitchenTimers} from "@/hooks/useTimers";
-import type {PrepStation, PrepTimelineStep} from "@/types";
-
-const STATION_BADGES: Record<PrepStation, { emoji: string; label: string; cls: string }> = {
-    oven: {emoji: "🔥", label: "Oven", cls: "bg-flame-100 text-flame-700 border-flame-300"},
-    stove: {emoji: "🍳", label: "Stove", cls: "bg-butter-100 text-amber-900 border-butter-300"},
-    prep: {emoji: "🔪", label: "Counter Prep", cls: "bg-primary-100 text-primary-800 border-primary-300"},
-    microwave: {emoji: "⚡", label: "Microwave", cls: "bg-violet-100 text-violet-800 border-violet-300"},
-    pack: {emoji: "📦", label: "Portion & Pack", cls: "bg-sky-100 text-sky-800 border-sky-300"},
-};
-
-function formatOffset(minutes: number): string {
-    const hrs = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return `${hrs}:${String(mins).padStart(2, "0")}`;
-}
+import type {PrepTimelineStep} from "@/types";
 
 interface FocusCookModalProps {
     batchName: string;
@@ -96,7 +83,8 @@ export function FocusCookModal({
     if (!step) return null;
 
     const isDone = completedSteps.has(step.id);
-    const station = STATION_BADGES[step.station] ?? STATION_BADGES.prep;
+    const station = STATIONS[step.station] ?? STATIONS.prep;
+    const StationIcon = station.icon;
     const stepTimer = timers.find((t) => t.id === `step-${step.id}`);
     const completedCount = timeline.filter((s) => completedSteps.has(s.id)).length;
 
@@ -118,20 +106,20 @@ export function FocusCookModal({
             role="dialog"
             aria-modal="true"
             aria-label="Focus Cook Mode"
-            className="fixed inset-0 !mt-0 z-[70] flex flex-col bg-[#fffdf7] overflow-y-auto"
+            className="fixed inset-0 !mt-0 z-[70] flex flex-col bg-cream-50 overflow-y-auto"
         >
             <ConfettiBurst trigger={confettiTick}/>
 
             {/* Top Bar */}
-            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b-2 border-[#ebe6d8] px-4 sm:px-6 py-3">
+            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-cream-300 px-4 sm:px-6 py-3">
                 <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
                     <div>
-                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-flame-600">
-                            🔥 Focus Cook Mode · {batchName}
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-flame-600">
+                            Focus Cook Mode · {batchName}
                         </p>
                         <p className="font-display text-lg font-bold text-gray-900">
                             Step {index + 1} of {timeline.length}{" "}
-                            <span className="text-sm font-sans font-semibold text-gray-400">
+                            <span className="text-sm font-sans font-semibold text-gray-500">
                                 ({completedCount} done)
                             </span>
                         </p>
@@ -158,7 +146,7 @@ export function FocusCookModal({
                                         ? "bg-flame-500 scale-y-125 shadow-sm"
                                         : done
                                             ? "bg-primary-500"
-                                            : "bg-[#e7e2d3] hover:bg-gray-300",
+                                            : "bg-cream-300 hover:bg-gray-300",
                                 ].join(" ")}
                             />
                         );
@@ -171,7 +159,7 @@ export function FocusCookModal({
                         {timers.map((t) => (
                             <div
                                 key={t.id}
-                                className={`inline-flex items-center gap-2 rounded-full border-2 px-3 py-1 text-xs font-bold ${
+                                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
                                     t.done
                                         ? "bg-butter-200 border-amber-500 text-amber-950 animate-pulse"
                                         : "bg-sky-50 border-sky-200 text-sky-900"
@@ -194,14 +182,14 @@ export function FocusCookModal({
                                 <button
                                     type="button"
                                     onClick={() => addMinute(t.id)}
-                                    className="text-[11px] font-bold"
+                                    className="text-[11px] font-semibold"
                                 >
                                     +1m
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => dismissTimer(t.id)}
-                                    className="text-gray-400 hover:text-red-600"
+                                    className="text-gray-500 hover:text-red-600"
                                 >
                                     <X size={12}/>
                                 </button>
@@ -221,7 +209,7 @@ export function FocusCookModal({
                             transition={{type: "spring", stiffness: 320, damping: 24}}
                             className="tactile-panel p-8 sm:p-10 text-center space-y-4 bg-gradient-to-br from-primary-50 via-white to-butter-50 border-primary-300"
                         >
-                            <div className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-primary-500 text-white shadow-[0_4px_0_#137b3b] mx-auto">
+                            <div className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-primary-500 text-white mx-auto">
                                 <PartyPopper size={34}/>
                             </div>
                             <h2 className="font-display text-3xl font-bold text-gray-900">
@@ -249,16 +237,16 @@ export function FocusCookModal({
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span
-                                            className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1 text-sm font-bold ${station.cls}`}
+                                            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-sm font-bold ${station.pill}`}
                                         >
-                                            <span>{station.emoji}</span>
+                                            <StationIcon size={15} aria-hidden="true"/>
                                             {station.label}
                                         </span>
-                                        <span className="font-mono text-sm font-extrabold bg-[#f4f1e8] text-gray-700 rounded-xl px-3 py-1">
+                                        <span className="font-mono text-sm font-bold bg-cream-200 text-gray-700 rounded-xl px-3 py-1">
                                             {formatOffset(step.start_min)}
                                         </span>
                                         <span
-                                            className={`rounded-full px-3 py-1 text-xs font-bold ${
+                                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
                                                 step.is_active
                                                     ? "bg-butter-100 text-amber-900"
                                                     : "bg-sky-100 text-sky-800"
@@ -280,7 +268,7 @@ export function FocusCookModal({
                                 </p>
 
                                 {step.tip && (
-                                    <div className="rounded-2xl bg-sky-50 border-2 border-sky-200 px-4 py-3 text-sm text-sky-950">
+                                    <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm text-sky-950">
                                         <span className="font-bold">Chef tip: </span>
                                         {step.tip}
                                     </div>
@@ -304,10 +292,10 @@ export function FocusCookModal({
                                                 step.duration_min
                                             )
                                         }
-                                        className={`w-full rounded-2xl border-2 px-5 py-4 flex items-center justify-center gap-3 font-display text-lg font-bold transition-all ${
+                                        className={`w-full rounded-2xl border px-5 py-4 flex items-center justify-center gap-3 font-display text-lg font-bold transition-all ${
                                             stepTimer
-                                                ? "bg-sky-500 border-sky-700 text-white shadow-[0_3px_0_#0369a1]"
-                                                : "bg-butter-100 border-butter-400 text-amber-950 shadow-[0_3px_0_#eab308] hover:bg-butter-200"
+                                                ? "bg-sky-700 border-sky-800 text-white"
+                                                : "bg-butter-100 border-butter-400 text-amber-950 hover:bg-butter-200"
                                         }`}
                                     >
                                         {stepTimer ? (

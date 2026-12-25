@@ -132,10 +132,7 @@ export function LibraryView() {
             {/* Header */}
             <header className="flex flex-wrap gap-4 items-end justify-between">
                 <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-butter-100 text-amber-900 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider mb-1">
-                        📖 Your Cookbook
-                    </span>
-                    <h1 className="text-3xl sm:text-4xl kitchen-title text-gray-900">
+                    <h1 className="text-2xl sm:text-3xl kitchen-title text-gray-900">
                         Recipe Library
                     </h1>
                     <p className="text-sm text-gray-500 mt-1">
@@ -149,7 +146,7 @@ export function LibraryView() {
                     <Button size="sm" variant="outline" onClick={() => setDrawer("new")}>
                         <Plus size={14}/> Write recipe
                     </Button>
-                    <Button size="sm" variant="flame" onClick={() => setDrawer("generate")}>
+                    <Button size="sm" onClick={() => setDrawer("generate")}>
                         <Wand2 size={14}/> Generate recipe
                     </Button>
                 </div>
@@ -157,11 +154,11 @@ export function LibraryView() {
 
             {/* Tabs + Search + Difficulty Pills */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-2xl bg-white border-2 border-[#ebe6d8] p-1.5 shadow-[0_3px_0_#ebe6d8]">
+                <div className="inline-flex rounded-2xl bg-cream-200 p-1">
                     {([
-                        ["recipes", `📚 All (${recipes?.length ?? 0})`],
-                        ["saved", `⭐ Saved (${savedRecipeIds.size})`],
-                        ["usuals", `🏡 Usuals (${(repertoire ?? []).filter((m) => m.familiar).length})`],
+                        ["recipes", `All (${recipes?.length ?? 0})`],
+                        ["saved", `Saved (${savedRecipeIds.size})`],
+                        ["usuals", `Usuals (${(repertoire ?? []).filter((m) => m.familiar).length})`],
                     ] as const).map(([key, label]) => {
                         const active = tab === key;
                         return (
@@ -169,15 +166,15 @@ export function LibraryView() {
                                 key={key}
                                 type="button"
                                 onClick={() => setTab(key)}
-                                className={`relative px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors ${
-                                    active ? "text-white" : "text-gray-600 hover:text-gray-900"
+                                className={`relative min-h-11 px-3.5 rounded-xl text-sm font-semibold transition-colors ${
+                                    active ? "text-gray-900" : "text-gray-500 hover:text-gray-900"
                                 }`}
                             >
                                 {active && (
                                     <motion.span
                                         layoutId="library-tab-pill"
                                         transition={{type: "spring", stiffness: 460, damping: 32}}
-                                        className="absolute inset-0 rounded-xl bg-primary-500 shadow-[0_2px_0_#137b3b]"
+                                        className="absolute inset-0 rounded-xl bg-white shadow-sm border border-cream-300"
                                     />
                                 )}
                                 <span className="relative z-10">{label}</span>
@@ -187,26 +184,26 @@ export function LibraryView() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial">
-                    <div className="relative flex-1 sm:w-60">
+                    <div className="relative w-full sm:w-60 sm:flex-1">
                         <Search
                             size={15}
-                            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"
                         />
                         <input
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             placeholder="Search dishes, tags…"
-                            className="w-full rounded-2xl border-2 border-[#e5dfd0] bg-white pl-9 pr-3 py-2 text-sm font-medium focus:border-primary-500 focus:outline-none"
+                            className="field pl-9"
                         />
                     </div>
                     {tab !== "usuals" && (
-                        <div className="inline-flex rounded-2xl bg-white border-2 border-[#ebe6d8] p-1">
+                        <div className="inline-flex rounded-2xl bg-white border border-cream-300 p-1">
                             {(["all", "easy", "medium", "hard"] as const).map((lvl) => (
                                 <button
                                     key={lvl}
                                     type="button"
                                     onClick={() => setDifficultyFilter(lvl)}
-                                    className={`px-2.5 py-1 rounded-xl text-xs font-bold capitalize transition-colors ${
+                                    className={`px-2.5 py-1 rounded-xl text-xs font-semibold capitalize transition-colors ${
                                         difficultyFilter === lvl
                                             ? "bg-gray-900 text-white"
                                             : "text-gray-500 hover:text-gray-900"
@@ -221,7 +218,7 @@ export function LibraryView() {
                         <Button
                             type="button"
                             size="sm"
-                            variant="secondary"
+                            variant="outline"
                             disabled={filteredRecipes.length === 0}
                             onClick={openRandomRecipe}
                             title="Open a random recipe from these results"
@@ -242,7 +239,7 @@ export function LibraryView() {
                             ))}
                         </div>
                     ) : filteredRecipes.length === 0 ? (
-                        <div className="rounded-3xl border-2 border-dashed border-[#ded7c5] bg-white/70 p-10 text-center text-gray-500 space-y-2.5">
+                        <div className="rounded-3xl border border-dashed border-cream-400 bg-white/70 p-10 text-center text-gray-500 space-y-2.5">
                             <BookOpen size={36} className="mx-auto opacity-30"/>
                             <p className="font-display text-lg font-bold text-gray-700">
                                 {tab === "saved"
@@ -277,12 +274,10 @@ export function LibraryView() {
                                                     type="button"
                                                     disabled={!batch || addToBatch.isPending}
                                                     onClick={(e) => handleQuickAddToBatch(recipe.id, e)}
-                                                    className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border-2 transition-all ${
+                                                    className={`inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold px-3.5 rounded-xl border transition-colors ${
                                                         justAdded
-                                                            ? "bg-primary-500 border-primary-600 text-white shadow-[0_2px_0_#137b3b]"
-                                                            : inBatch
-                                                                ? "bg-primary-50 border-primary-200 text-primary-800 hover:bg-primary-100"
-                                                                : "bg-white border-[#e2dbc9] text-gray-800 hover:border-primary-400 hover:text-primary-700"
+                                                            ? "bg-primary-500 border-primary-600 text-white"
+                                                            : "bg-white border-cream-400 text-gray-800 hover:border-primary-400 hover:bg-primary-50"
                                                     }`}
                                                 >
                                                     {justAdded ? (
@@ -305,7 +300,8 @@ export function LibraryView() {
                                                             e.stopPropagation();
                                                             deleteRecipe.mutate(recipe.id);
                                                         }}
-                                                        className="p-1.5 rounded-xl text-gray-300 hover:text-flame-600 hover:bg-flame-50 transition-colors"
+                                                        className="p-1.5 rounded-xl text-gray-500 hover:text-flame-600 hover:bg-flame-50 transition-colors"
+                                                        aria-label={`Delete ${recipe.title}`}
                                                         title="Delete recipe"
                                                     >
                                                         <Trash2 size={14}/>
@@ -327,7 +323,7 @@ export function LibraryView() {
                     {repLoading ? (
                         <p className="text-sm text-gray-500">Loading your usual meals…</p>
                     ) : usualMeals.length === 0 ? (
-                        <div className="rounded-3xl border-2 border-dashed border-[#ded7c5] bg-white/70 p-10 text-center text-gray-500 space-y-3">
+                        <div className="rounded-3xl border border-dashed border-cream-400 bg-white/70 p-10 text-center text-gray-500 space-y-3">
                             <p className="font-display text-lg font-bold text-gray-700">
                                 No usual meals listed yet
                             </p>
@@ -343,7 +339,7 @@ export function LibraryView() {
                             {usualMeals.map((meal) => (
                                 <article
                                     key={meal.id}
-                                    className="rounded-3xl bg-white border-2 border-[#ebe6d8] shadow-[0_4px_0_#ebe6d8] p-5 space-y-3"
+                                    className="rounded-3xl bg-white border border-cream-300 shadow-card p-5 space-y-3"
                                 >
                                     <div className="flex items-start gap-3.5">
                                         <DishThumb
@@ -352,8 +348,8 @@ export function LibraryView() {
                                             className="w-16 h-16 rounded-2xl shrink-0"
                                         />
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-[11px] font-extrabold uppercase tracking-wider text-primary-700">
-                                                🏡 Familiar anchor
+                                            <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-700">
+                                                Familiar anchor
                                             </p>
                                             <h2 className="font-display text-lg font-bold text-gray-900 mt-0.5 leading-snug">
                                                 {meal.title}
@@ -362,7 +358,7 @@ export function LibraryView() {
                                         <button
                                             type="button"
                                             onClick={() => deleteUsual.mutate(meal.id)}
-                                            className="p-1.5 rounded-xl text-gray-300 hover:text-flame-600 hover:bg-flame-50 transition-colors"
+                                            className="p-1.5 rounded-xl text-gray-500 hover:text-flame-600 hover:bg-flame-50 transition-colors"
                                             title="Remove usual meal"
                                         >
                                             <Trash2 size={15}/>
@@ -381,8 +377,8 @@ export function LibraryView() {
                                             Riff on this in Discover <ArrowRight size={14}/>
                                         </Link>
                                     </div>
-                                    <details className="border-t-2 border-[#f2ede0] pt-3">
-                                        <summary className="text-xs font-bold text-gray-500 cursor-pointer hover:text-gray-800">
+                                    <details className="border-t border-cream-200 pt-3">
+                                        <summary className="text-xs font-semibold text-gray-500 cursor-pointer hover:text-gray-800">
                                             Notes &amp; feedback
                                         </summary>
                                         <div className="pt-3">
@@ -423,7 +419,6 @@ export function LibraryView() {
                         </p>
                     )}
                     <Button
-                        variant="flame"
                         size="lg"
                         className="w-full"
                         onClick={handleGenerate}
@@ -450,7 +445,7 @@ export function LibraryView() {
                     className="space-y-4"
                 >
                     <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
                             Meal name
                         </label>
                         <input
@@ -458,12 +453,12 @@ export function LibraryView() {
                             maxLength={255}
                             value={usualTitle}
                             onChange={(e) => setUsualTitle(e.target.value)}
-                            className="w-full rounded-2xl border-2 border-[#e5dfd0] bg-white px-4 py-2.5 text-sm font-medium focus:border-primary-500 focus:outline-none"
+                            className="field"
                             placeholder="e.g. Weeknight chicken & rice bowl"
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
                             Your usual ingredients / method
                         </label>
                         <textarea
@@ -471,7 +466,7 @@ export function LibraryView() {
                             rows={4}
                             value={usualNotes}
                             onChange={(e) => setUsualNotes(e.target.value)}
-                            className="w-full rounded-2xl border-2 border-[#e5dfd0] bg-white px-4 py-2.5 text-sm font-medium focus:border-primary-500 focus:outline-none"
+                            className="field"
                             placeholder="Quick description is enough — cuts, shortcuts, favorite sauces."
                         />
                     </div>

@@ -31,16 +31,16 @@ const CRAVING_CHIPS: { emoji: string; label: string; promptText: string }[] = [
     {emoji: "⚡", label: "Ultra Fast", promptText: "ultra fast shortcuts"},
 ];
 
-const DIRECTIONS: { value: Direction; emoji: string; label: string }[] = [
-    {value: "usual", emoji: "🏡", label: "Usual groove"},
-    {value: "twist", emoji: "✨", label: "Easy upgrade"},
-    {value: "new", emoji: "🚀", label: "Something new"},
+const DIRECTIONS: { value: Direction; label: string }[] = [
+    {value: "usual", label: "Usual groove"},
+    {value: "twist", label: "Easy upgrade"},
+    {value: "new", label: "Something new"},
 ];
 
 const MENU_PRESETS = [
-    {emoji: "🥘", label: "Big Prep", dishCount: 3, servings: 10, activeMin: 45, hint: "3 dishes · 10 serv"},
-    {emoji: "🍱", label: "2-Dish Batch", dishCount: 2, servings: 8, activeMin: 35, hint: "2 dishes · 8 serv"},
-    {emoji: "⚡", label: "Small Refresh", dishCount: 2, servings: 5, activeMin: 25, hint: "2 dishes · 5 serv"},
+    {label: "Big Prep", dishCount: 3, servings: 10, activeMin: 45, hint: "3 dishes · 10 serv"},
+    {label: "2-Dish Batch", dishCount: 2, servings: 8, activeMin: 35, hint: "2 dishes · 8 serv"},
+    {label: "Small Refresh", dishCount: 2, servings: 5, activeMin: 25, hint: "2 dishes · 5 serv"},
 ];
 
 export function Discover() {
@@ -211,7 +211,7 @@ export function Discover() {
     return (
         <div className="max-w-5xl mx-auto space-y-6">
             {!settings.hasOpenRouterKey && (
-                <div className="rounded-2xl border-2 border-butter-300 bg-butter-50 p-4 text-sm text-amber-950 font-medium">
+                <div className="rounded-2xl border border-butter-300 bg-butter-50 p-4 text-sm text-amber-950 font-medium">
                     Add your OpenRouter key in{" "}
                     <Link to="/settings" className="font-bold underline">
                         Settings
@@ -226,10 +226,10 @@ export function Discover() {
                     <form onSubmit={handleSubmit} className="md:col-span-8 p-5 sm:p-7 space-y-5">
                         {/* Mode Toggle Pill with Spring Indicator */}
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="inline-flex rounded-2xl bg-[#f4f1e8] p-1">
+                            <div className="inline-flex rounded-2xl bg-cream-200 p-1">
                                 {([
-                                    ["menu", "🥘 Prep Menu"],
-                                    ["single", `✨ Add a Dish${batch?.dish_count ? ` (${batch.dish_count})` : ""}`],
+                                    ["menu", "Prep Menu"],
+                                    ["single", `Add a Dish${batch?.dish_count ? ` (${batch.dish_count})` : ""}`],
                                 ] as const).map(([key, label]) => (
                                     <button
                                         key={key}
@@ -241,7 +241,7 @@ export function Discover() {
                                             <motion.span
                                                 layoutId="discover-mode-pill"
                                                 transition={{type: "spring", stiffness: 450, damping: 32}}
-                                                className="absolute inset-0 rounded-xl bg-white shadow-sm border border-[#e5dfd0]"
+                                                className="absolute inset-0 rounded-xl bg-white shadow-sm border border-cream-300"
                                             />
                                         )}
                                         <span className={`relative ${mode === key ? "text-gray-900" : "text-gray-500"}`}>
@@ -254,10 +254,10 @@ export function Discover() {
                             <button
                                 type="button"
                                 onClick={() => setShowTuning((v) => !v)}
-                                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border-2 transition-all ${
+                                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
                                     showTuning
                                         ? "bg-primary-50 border-primary-300 text-primary-800"
-                                        : "bg-white border-[#ebe6d8] text-gray-600 hover:border-gray-300"
+                                        : "bg-white border-cream-300 text-gray-600 hover:border-gray-300"
                                 }`}
                             >
                                 <SlidersHorizontal size={13}/>
@@ -297,14 +297,13 @@ export function Discover() {
                                                 setTotalServings(p.servings);
                                                 setSessionBudget(p.activeMin);
                                             }}
-                                            className={`rounded-2xl border-2 p-2.5 sm:p-3 text-left transition-all ${
+                                            className={`rounded-2xl border p-2.5 sm:p-3 text-left transition-all ${
                                                 active
-                                                    ? "bg-primary-50 border-primary-400 shadow-[0_2px_0_#7eeba5]"
-                                                    : "bg-white border-[#ebe6d8] hover:border-primary-200"
+                                                    ? "bg-primary-50 border-primary-400"
+                                                    : "bg-white border-cream-300 hover:border-primary-200"
                                             }`}
                                         >
                                             <div className="text-xs sm:text-sm font-bold text-gray-900">
-                                                <span className="mr-1">{p.emoji}</span>
                                                 {p.label}
                                             </div>
                                             <div className="text-[11px] text-gray-500 font-medium mt-0.5">{p.hint}</div>
@@ -327,8 +326,8 @@ export function Discover() {
                                         onClick={() => toggleChip(chip.label)}
                                         className={`chip-pill ${
                                             active
-                                                ? "bg-flame-500 text-white border-flame-600 shadow-[0_2px_0_#ba290c]"
-                                                : "bg-[#faf7ee] text-gray-700 border-[#e5dfd0] hover:border-flame-300 hover:bg-flame-50"
+                                                ? "bg-primary-100 text-primary-800 border-primary-500"
+                                                : "bg-cream-100 text-gray-700 border-cream-300 hover:border-primary-300"
                                         }`}
                                     >
                                         <span>{chip.emoji}</span>
@@ -346,7 +345,7 @@ export function Discover() {
                                 disabled={busy}
                                 onChange={(e) => setRequest(e.target.value)}
                                 placeholder="Ingredients on hand or craving (optional)…"
-                                className="flex-1 rounded-2xl border-2 border-[#e5dfd0] bg-[#fffdf7] px-4 py-3 text-sm font-medium focus:border-primary-400 focus:bg-white focus:outline-none"
+                                className="flex-1 field !rounded-2xl py-3"
                             />
                             <Button
                                 type="submit"
@@ -375,23 +374,23 @@ export function Discover() {
                                     exit={{opacity: 0, height: 0}}
                                     className="overflow-hidden"
                                 >
-                                    <div className="rounded-2xl bg-[#faf7ee] border-2 border-[#ebe6d8] p-4 space-y-4">
+                                    <div className="rounded-2xl bg-cream-100 border border-cream-300 p-4 space-y-4">
                                         {/* Adventurousness */}
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <span className="text-xs font-bold text-gray-600">Adventure level</span>
+                                            <span className="text-xs font-semibold text-gray-600">Adventure level</span>
                                             <div className="flex flex-wrap gap-1.5">
                                                 {DIRECTIONS.map((d) => (
                                                     <button
                                                         key={d.value}
                                                         type="button"
                                                         onClick={() => setDirection(d.value)}
-                                                        className={`px-3 py-1 rounded-xl text-xs font-bold border-2 transition-all ${
+                                                        className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-all ${
                                                             direction === d.value
                                                                 ? "bg-primary-500 border-primary-600 text-white"
-                                                                : "bg-white border-[#e5dfd0] text-gray-700"
+                                                                : "bg-white border-cream-300 text-gray-700"
                                                         }`}
                                                     >
-                                                        {d.emoji} {d.label}
+                                                        {d.label}
                                                     </button>
                                                 ))}
                                             </div>
@@ -400,17 +399,17 @@ export function Discover() {
                                         {mode === "menu" ? (
                                             <div className="grid grid-cols-3 gap-3">
                                                 <div className="space-y-1">
-                                                    <span className="text-xs font-bold text-gray-600">Dishes</span>
+                                                    <span className="text-xs font-semibold text-gray-600">Dishes</span>
                                                     <div className="flex gap-1">
                                                         {[2, 3, 4].map((n) => (
                                                             <button
                                                                 key={n}
                                                                 type="button"
                                                                 onClick={() => setDishCount(n)}
-                                                                className={`flex-1 py-1 rounded-lg text-xs font-bold border ${
+                                                                className={`flex-1 py-1 rounded-lg text-xs font-semibold border ${
                                                                     dishCount === n
                                                                         ? "bg-primary-500 text-white border-primary-600"
-                                                                        : "bg-white text-gray-700 border-[#e5dfd0]"
+                                                                        : "bg-white text-gray-700 border-cream-300"
                                                                 }`}
                                                             >
                                                                 {n}
@@ -419,28 +418,28 @@ export function Discover() {
                                                     </div>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <span className="text-xs font-bold text-gray-600">Portions</span>
+                                                    <span className="text-xs font-semibold text-gray-600">Portions</span>
                                                     <input
                                                         type="number"
                                                         min={2}
                                                         max={24}
                                                         value={totalServings}
                                                         onChange={(e) => setTotalServings(Number(e.target.value))}
-                                                        className="w-full rounded-lg border border-[#e5dfd0] bg-white px-2.5 py-1 text-xs font-bold"
+                                                        className="w-full rounded-lg border border-cream-300 bg-white px-2.5 py-1 text-xs font-semibold"
                                                     />
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <span className="text-xs font-bold text-gray-600">Hands-on</span>
+                                                    <span className="text-xs font-semibold text-gray-600">Hands-on</span>
                                                     <div className="flex gap-1">
                                                         {[25, 35, 45, 60].map((m) => (
                                                             <button
                                                                 key={m}
                                                                 type="button"
                                                                 onClick={() => setSessionBudget(m)}
-                                                                className={`flex-1 py-1 rounded-lg text-[11px] font-bold border ${
+                                                                className={`flex-1 py-1 rounded-lg text-[11px] font-semibold border ${
                                                                     sessionBudget === m
                                                                         ? "bg-primary-500 text-white border-primary-600"
-                                                                        : "bg-white text-gray-700 border-[#e5dfd0]"
+                                                                        : "bg-white text-gray-700 border-cream-300"
                                                                 }`}
                                                             >
                                                                 {m}m
@@ -452,17 +451,17 @@ export function Discover() {
                                         ) : (
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div className="space-y-1">
-                                                    <span className="text-xs font-bold text-gray-600">Hands-on max</span>
+                                                    <span className="text-xs font-semibold text-gray-600">Hands-on max</span>
                                                     <div className="flex gap-1">
                                                         {[10, 15, 20, 30].map((m) => (
                                                             <button
                                                                 key={m}
                                                                 type="button"
                                                                 onClick={() => setSingleBudget(m)}
-                                                                className={`flex-1 py-1 rounded-lg text-xs font-bold border ${
+                                                                className={`flex-1 py-1 rounded-lg text-xs font-semibold border ${
                                                                     singleBudget === m
                                                                         ? "bg-primary-500 text-white border-primary-600"
-                                                                        : "bg-white text-gray-700 border-[#e5dfd0]"
+                                                                        : "bg-white text-gray-700 border-cream-300"
                                                                 }`}
                                                             >
                                                                 {m}m
@@ -471,17 +470,17 @@ export function Discover() {
                                                     </div>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <span className="text-xs font-bold text-gray-600">Portions to add</span>
+                                                    <span className="text-xs font-semibold text-gray-600">Portions to add</span>
                                                     <div className="flex gap-1">
                                                         {[2, 3, 4, 6].map((s) => (
                                                             <button
                                                                 key={s}
                                                                 type="button"
                                                                 onClick={() => setAddServings(s)}
-                                                                className={`flex-1 py-1 rounded-lg text-xs font-bold border ${
+                                                                className={`flex-1 py-1 rounded-lg text-xs font-semibold border ${
                                                                     addServings === s
                                                                         ? "bg-primary-500 text-white border-primary-600"
-                                                                        : "bg-white text-gray-700 border-[#e5dfd0]"
+                                                                        : "bg-white text-gray-700 border-cream-300"
                                                                 }`}
                                                             >
                                                                 {s}
@@ -494,17 +493,17 @@ export function Discover() {
 
                                         {familiar.length > 0 && (
                                             <div className="space-y-1.5">
-                                                <span className="text-xs font-bold text-gray-600">
+                                                <span className="text-xs font-semibold text-gray-600">
                                                     Anchor around a familiar meal
                                                 </span>
                                                 <div className="flex flex-wrap gap-1.5">
                                                     <button
                                                         type="button"
                                                         onClick={() => setMealId("")}
-                                                        className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
+                                                        className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
                                                             !mealId
                                                                 ? "bg-gray-900 text-white border-gray-900"
-                                                                : "bg-white text-gray-600 border-[#e5dfd0]"
+                                                                : "bg-white text-gray-600 border-cream-300"
                                                         }`}
                                                     >
                                                         Any
@@ -514,10 +513,10 @@ export function Discover() {
                                                             key={m.id}
                                                             type="button"
                                                             onClick={() => setMealId(m.id)}
-                                                            className={`px-2.5 py-1 rounded-full text-xs font-bold border truncate max-w-[200px] ${
+                                                            className={`px-2.5 py-1 rounded-full text-xs font-semibold border truncate max-w-[200px] ${
                                                                 mealId === m.id
                                                                     ? "bg-primary-500 text-white border-primary-600"
-                                                                    : "bg-white text-gray-700 border-[#e5dfd0]"
+                                                                    : "bg-white text-gray-700 border-cream-300"
                                                             }`}
                                                         >
                                                             {m.title}
@@ -533,7 +532,7 @@ export function Discover() {
                     </form>
 
                     {/* Side Gouache Food Spread */}
-                    <div className="hidden md:block md:col-span-4 bg-[#fff8ec] border-l-2 border-[#ebe6d8] relative">
+                    <div className="hidden md:block md:col-span-4 bg-cream-100 border-l border-cream-300 relative">
                         <img
                             src="/art/hero-kitchen.jpg"
                             alt=""
@@ -545,7 +544,7 @@ export function Discover() {
             </section>
 
             {(error || matError) && (
-                <div role="alert" className="rounded-2xl bg-red-50 border-2 border-red-200 p-4 text-sm text-red-700 font-medium">
+                <div role="alert" className="rounded-2xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 font-medium">
                     {matError || error?.message}
                 </div>
             )}
@@ -569,7 +568,7 @@ export function Discover() {
                                     type="checkbox"
                                     checked={replaceBatch}
                                     onChange={(e) => setReplaceBatch(e.target.checked)}
-                                    className="rounded accent-green-600"
+                                    className="rounded accent-primary-500"
                                 />
                                 Replace existing dishes in {batch.name}
                             </label>
@@ -587,7 +586,7 @@ export function Discover() {
                             >
                                 <div>
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-xs font-extrabold uppercase tracking-wider text-primary-700">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-primary-700">
                                             Menu Option {idx + 1}
                                         </span>
                                         <Badge variant="green">
@@ -603,12 +602,12 @@ export function Discover() {
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#f4f1e8] px-2.5 py-1 text-xs font-bold text-gray-700">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-cream-200 px-2.5 py-1 text-xs font-semibold text-gray-700">
                                         <Utensils size={11}/> {menu.cookware}
                                     </span>
                                     {menu.shared_prep.map((sp) => (
                                         <Badge key={sp} variant="yellow">
-                                            🤝 {sp}
+                                            {sp}
                                         </Badge>
                                     ))}
                                 </div>
@@ -618,7 +617,7 @@ export function Discover() {
                                     {menu.dishes.map((dish, dIdx) => (
                                         <div
                                             key={`${dish.title}-${dIdx}`}
-                                            className="group rounded-2xl border-2 border-[#f4f1e8] bg-[#fffdf7] p-2.5 flex items-center gap-3"
+                                            className="group rounded-2xl border border-cream-200 bg-cream-50 p-2.5 flex items-center gap-3"
                                         >
                                             <DishThumb
                                                 title={dish.title}
@@ -685,14 +684,14 @@ export function Discover() {
                                     transition={{delay: idx * 0.06}}
                                     className="group tactile-panel overflow-hidden flex flex-col"
                                 >
-                                    <div className="relative aspect-[16/10] bg-[#fff8ec] overflow-hidden">
+                                    <div className="relative aspect-[16/10] bg-cream-100 overflow-hidden">
                                         <DishThumb
                                             title={idea.title}
                                             description={idea.description}
                                             className="h-full w-full rounded-none"
                                         />
                                         <div className="absolute bottom-2 left-2.5 flex gap-1.5">
-                                            <span className="rounded-full bg-white/95 backdrop-blur px-2.5 py-0.5 text-[11px] font-bold text-gray-900 shadow-sm">
+                                            <span className="rounded-full bg-white/95 backdrop-blur px-2.5 py-0.5 text-[11px] font-semibold text-gray-900 shadow-sm">
                                                 {idea.active_time_min}m active · {idea.total_time_min}m total
                                             </span>
                                         </div>
@@ -708,17 +707,17 @@ export function Discover() {
 
                                         {idea.synergy_note && (
                                             <div className="rounded-xl bg-primary-50 border border-primary-200 p-2.5 text-xs text-primary-900">
-                                                <span className="font-bold">🤝 Batch synergy: </span>
+                                                <span className="font-bold">Batch synergy: </span>
                                                 {idea.synergy_note}
                                             </div>
                                         )}
 
                                         <p className="text-xs text-gray-600 flex items-center gap-1.5">
-                                            <Utensils size={12} className="shrink-0 text-gray-400"/>
+                                            <Utensils size={12} className="shrink-0 text-gray-500"/>
                                             {idea.cleanup}
                                         </p>
 
-                                        <div className="rounded-xl bg-[#faf7ee] p-2.5 text-xs text-gray-600">
+                                        <div className="rounded-xl bg-cream-100 p-2.5 text-xs text-gray-600">
                                             <span className="font-bold text-gray-800">Shortcut: </span>
                                             {idea.convenience_tip}
                                         </div>
@@ -773,7 +772,7 @@ export function Discover() {
                         animate={{scale: 1, opacity: 1}}
                         className="tactile-panel p-7 text-center max-w-sm w-full mx-4 space-y-4"
                     >
-                        <div className="mx-auto h-24 w-32 overflow-hidden rounded-2xl border-2 border-[#ebe6d8]">
+                        <div className="mx-auto h-24 w-32 overflow-hidden rounded-2xl border border-cream-300">
                             <img src="/art/hero-cook.jpg" alt="" className="h-full w-full object-cover animate-pulse"/>
                         </div>
                         <p className="font-display text-xl font-bold text-gray-900">

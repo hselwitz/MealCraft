@@ -41,9 +41,9 @@ export function SlideDrawer({open, onClose, title, subtitle, wide, children}: Sl
                         animate={{x: 0}}
                         exit={{x: "100%"}}
                         transition={{type: "spring", stiffness: 360, damping: 34}}
-                        className={`relative w-full ${wide ? "max-w-2xl" : "max-w-md"} bg-[#fffdf7] h-full shadow-2xl border-l-2 border-[#ebe6d8] flex flex-col`}
+                        className={`relative w-full ${wide ? "max-w-2xl" : "max-w-md"} bg-cream-50 h-full shadow-2xl border-l border-cream-300 flex flex-col`}
                     >
-                        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b-2 border-[#ebe6d8] bg-white">
+                        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-cream-300 bg-white">
                             <div>
                                 <h2 className="font-display text-xl font-bold text-gray-900">{title}</h2>
                                 {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
@@ -51,7 +51,7 @@ export function SlideDrawer({open, onClose, title, subtitle, wide, children}: Sl
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="p-2 rounded-xl text-gray-400 hover:bg-[#f4f1e8] hover:text-gray-800 transition-colors"
+                                className="p-2 rounded-xl text-gray-500 hover:bg-cream-200 hover:text-gray-800 transition-colors"
                             >
                                 <X size={18}/>
                             </button>

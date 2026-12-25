@@ -15,10 +15,11 @@ import {
 } from "lucide-react";
 import {AmazonFreshModal} from "@/components/AmazonFreshModal";
 import {ConfettiBurst} from "@/components/ConfettiBurst";
+import {ActionMenu, type MenuAction} from "@/components/ui/ActionMenu";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {SlideDrawer} from "@/components/ui/SlideDrawer";
-import {SpringCheck} from "@/components/ui/SpringCheck";
+import {CheckMark} from "@/components/ui/SpringCheck";
 import {GroceryListSkeleton} from "@/components/ui/skeleton";
 import {
     useActiveBatch,
@@ -31,15 +32,16 @@ import {
 } from "@/hooks/useBatch";
 import {useSettings} from "@/hooks/useSettings";
 import type {BatchShoppingItem, StoreSection} from "@/types";
+import {dishSummary, formatAmount, shelfNote} from "@/utils/shopping";
 
-const SECTION_META: Record<StoreSection, { emoji: string; short: string; label: string; badge: string }> = {
-    produce: {emoji: "🥦", short: "Produce", label: "Produce", badge: "bg-primary-100 text-primary-800"},
-    meat: {emoji: "🥩", short: "Meat", label: "Meat & Seafood", badge: "bg-flame-100 text-flame-700"},
-    dairy: {emoji: "🥛", short: "Dairy", label: "Dairy & Eggs", badge: "bg-sky-100 text-sky-800"},
-    bakery: {emoji: "🍞", short: "Bakery", label: "Bakery", badge: "bg-butter-100 text-amber-900"},
-    pantry: {emoji: "🥫", short: "Pantry", label: "Pantry & Dry Goods", badge: "bg-amber-100 text-amber-900"},
-    frozen: {emoji: "🧊", short: "Frozen", label: "Frozen", badge: "bg-cyan-100 text-cyan-800"},
-    other: {emoji: "📦", short: "Other", label: "Other", badge: "bg-gray-100 text-gray-700"},
+const SECTION_META: Record<StoreSection, { emoji: string; short: string; label: string }> = {
+    produce: {emoji: "🥦", short: "Produce", label: "Produce"},
+    meat: {emoji: "🥩", short: "Meat", label: "Meat & Seafood"},
+    dairy: {emoji: "🥛", short: "Dairy", label: "Dairy & Eggs"},
+    bakery: {emoji: "🍞", short: "Bakery", label: "Bakery"},
+    pantry: {emoji: "🥫", short: "Pantry", label: "Pantry & Dry Goods"},
+    frozen: {emoji: "🧊", short: "Frozen", label: "Frozen"},
+    other: {emoji: "📦", short: "Other", label: "Other"},
 };
 
 const SECTION_ORDER: StoreSection[] = [
@@ -52,20 +54,16 @@ const SECTION_ORDER: StoreSection[] = [
     "other",
 ];
 
-const QUICK_EXTRAS: Array<{ name: string; qty: number; unit: string; section: StoreSection; emoji: string }> = [
-    {name: "Eggs", qty: 1, unit: "dozen", section: "dairy", emoji: "🥚"},
-    {name: "Milk", qty: 1, unit: "carton", section: "dairy", emoji: "🥛"},
-    {name: "Greek yogurt", qty: 1, unit: "tub", section: "dairy", emoji: "🥣"},
-    {name: "Bananas", qty: 1, unit: "bunch", section: "produce", emoji: "🍌"},
-    {name: "Avocados", qty: 2, unit: "", section: "produce", emoji: "🥑"},
-    {name: "Sourdough bread", qty: 1, unit: "loaf", section: "bakery", emoji: "🍞"},
-    {name: "Olive oil", qty: 1, unit: "bottle", section: "pantry", emoji: "🫒"},
-    {name: "Paper towels", qty: 1, unit: "pack", section: "other", emoji: "🧻"},
+const QUICK_EXTRAS: Array<{ name: string; qty: number; unit: string; section: StoreSection }> = [
+    {name: "Eggs", qty: 1, unit: "dozen", section: "dairy"},
+    {name: "Milk", qty: 1, unit: "carton", section: "dairy"},
+    {name: "Greek yogurt", qty: 1, unit: "tub", section: "dairy"},
+    {name: "Bananas", qty: 1, unit: "bunch", section: "produce"},
+    {name: "Avocados", qty: 2, unit: "", section: "produce"},
+    {name: "Sourdough bread", qty: 1, unit: "loaf", section: "bakery"},
+    {name: "Olive oil", qty: 1, unit: "bottle", section: "pantry"},
+    {name: "Paper towels", qty: 1, unit: "pack", section: "other"},
 ];
-
-function formatQty(qty: number): string {
-    return qty % 1 === 0 ? String(qty) : qty.toFixed(2).replace(/\.?0+$/, "");
-}
 
 export function ShopView() {
     const {data: batch} = useActiveBatch();
@@ -221,11 +219,12 @@ export function ShopView() {
         for (const section of SECTION_ORDER) {
             const list = itemsBySection[section]?.filter((i) => !i.checked);
             if (!list?.length) continue;
-            lines.push(`${SECTION_META[section].emoji} ${SECTION_META[section].label}`);
+            lines.push(SECTION_META[section].label);
             for (const item of list) {
-                const qtyPart = `${formatQty(item.quantity)}${item.unit ? ` ${item.unit}` : ""}`;
-                const notePart = item.notes ? ` (${item.notes})` : "";
-                lines.push(`- [ ] ${item.ingredient_name} — ${qtyPart}${notePart}`);
+                const note = shelfNote(item);
+                lines.push(
+                    `- [ ] ${item.ingredient_name} — ${formatAmount(item.quantity, item.unit)}${note ? ` (${note})` : ""}`
+                );
             }
             lines.push("");
         }
@@ -238,150 +237,162 @@ export function ShopView() {
         }
     };
 
+    const menuActions: MenuAction[] = [];
+    if (uncheckedCount > 0) {
+        menuActions.push({
+            key: "amazon",
+            label: "Shop on Amazon Fresh",
+            icon: <ShoppingCart size={16}/>,
+            className: "sm:hidden",
+            onSelect: () => setShowAmazon(true),
+        });
+    }
+    if (batch && batch.dish_count > 0) {
+        menuActions.push(
+            shop?.consolidated
+                ? {
+                    key: "exact",
+                    label: "Use exact amounts",
+                    icon: <RotateCcw size={16}/>,
+                    disabled: clearConsolidated.isPending,
+                    onSelect: () => clearConsolidated.mutate(batch.id),
+                }
+                : {
+                    key: "round",
+                    label: "Smart Round",
+                    icon: <Sparkles size={16}/>,
+                    hint: settings.hasOpenRouterKey
+                        ? "Match store package sizes"
+                        : "Needs an OpenRouter key in Settings",
+                    disabled: !settings.hasOpenRouterKey || consolidate.isPending,
+                    onSelect: () => consolidate.mutate(batch.id),
+                }
+        );
+    }
+    if (uncheckedCount > 0) {
+        menuActions.push({
+            key: "copy",
+            label: copied ? "Copied" : "Copy list",
+            icon: copied ? <Check size={16}/> : <Copy size={16}/>,
+            keepOpen: true,
+            onSelect: handleCopy,
+        });
+    }
+    if (checkedCount > 0) {
+        menuActions.push({
+            key: "checked",
+            label: hideChecked ? "Show checked items" : "Hide checked items",
+            icon: hideChecked ? <Eye size={16}/> : <EyeOff size={16}/>,
+            onSelect: () => setHideChecked((v) => !v),
+        });
+    }
+
     return (
-        <div className="max-w-5xl mx-auto space-y-6">
+        <div className="max-w-5xl mx-auto space-y-4">
             <ConfettiBurst trigger={confettiTick}/>
 
-            {/* ── ILLUSTRATED MARKET HEADER ── */}
-            <section className="rounded-3xl bg-white border-2 border-[#ebe6d8] shadow-[0_5px_0_#ebe6d8] overflow-hidden">
-                <div className="grid md:grid-cols-[1fr_230px] items-stretch">
-                    <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
-                        <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 text-sky-800 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider">
-                                    🛒 {batch?.name ?? "Active Batch"}
-                                </span>
-                                {shop?.consolidated && (
-                                    <Badge variant="yellow">✨ Smart Rounded</Badge>
-                                )}
-                            </div>
-                            <h1 className="text-3xl sm:text-4xl kitchen-title text-gray-900">
+            {/* ── HEADER ── */}
+            <section className="!mt-0 md:grid md:grid-cols-[1fr_200px] md:rounded-2xl md:border md:border-cream-300 md:bg-white md:shadow-card">
+                <div className="space-y-3 md:p-5">
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                            <h1 className="text-2xl sm:text-3xl kitchen-title text-gray-900">
                                 Market Run
                             </h1>
-                            <p className="text-sm text-gray-500">
-                                {totalCount > 0
-                                    ? `${uncheckedCount} left to grab · ${checkedCount} in cart`
-                                    : "Your combined ingredients appear here automatically as you add dishes."}
-                            </p>
+                            <p className="text-sm text-gray-500 truncate">{batch?.name ?? "Active Batch"}</p>
                         </div>
-
-                        {/* Action Bar */}
-                        <div className="flex flex-wrap items-center gap-2">
-                            {batch && (
-                                <Button
-                                    size="sm"
-                                    variant="primary"
-                                    onClick={() => setShowAddDrawer(true)}
-                                >
-                                    <Plus size={15}/> Add extra item
-                                </Button>
-                            )}
-
-                            {uncheckedCount > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={() => setShowAmazon(true)}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-flame-500 hover:bg-flame-600 text-white text-xs font-bold shadow-[0_3px_0_#ba290c] active:translate-y-[2px] active:shadow-none transition-all"
-                                >
-                                    <ShoppingCart size={14}/>
-                                    Amazon Fresh
-                                    <span className="bg-white/25 text-white text-[11px] font-extrabold px-1.5 py-0.5 rounded-full">
-                                        {uncheckedCount}
-                                    </span>
-                                </button>
-                            )}
-
-                            {totalCount > 0 && (
-                                <Button variant="outline" size="sm" onClick={handleCopy}>
-                                    {copied ? <Check size={14}/> : <Copy size={14}/>}
-                                    {copied ? "Copied!" : "Copy"}
-                                </Button>
-                            )}
-
-                            {batch && batch.dish_count > 0 && (
-                                shop?.consolidated ? (
+                        {batch && (
+                            <div className="flex items-center gap-2 shrink-0">
+                                {uncheckedCount > 0 && (
                                     <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        loading={clearConsolidated.isPending}
-                                        onClick={() => clearConsolidated.mutate(batch.id)}
+                                        variant="outline"
+                                        className="hidden sm:inline-flex"
+                                        onClick={() => setShowAmazon(true)}
                                     >
-                                        <RotateCcw size={14}/> Exact amounts
+                                        <ShoppingCart size={15}/> Amazon Fresh
                                     </Button>
-                                ) : (
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        loading={consolidate.isPending}
-                                        disabled={!settings.hasOpenRouterKey}
-                                        onClick={() => consolidate.mutate(batch.id)}
-                                        title="Use AI to round to store package sizes & merge near-duplicates"
-                                    >
-                                        <Sparkles size={14}/> Smart Round
-                                    </Button>
-                                )
-                            )}
-                        </div>
+                                )}
+                                <Button onClick={() => setShowAddDrawer(true)}>
+                                    <Plus size={16}/> Add item
+                                </Button>
+                                <ActionMenu label="More list actions" actions={menuActions}/>
+                            </div>
+                        )}
                     </div>
 
-                    <div className="hidden md:block relative bg-[#fbf8f1] border-l-2 border-[#ebe6d8]">
-                        <img
-                            src="/art/hero-shop.jpg"
-                            alt="Fresh market tote filled with herbs, bread, and produce"
-                            className="w-full h-full object-cover"
-                        />
-                    </div>
+                    {totalCount > 0 ? (
+                        <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-gray-600">
+                                <span>
+                                    {allChecked ? "Cart complete" : `${uncheckedCount} left · ${checkedCount} in cart`}
+                                </span>
+                                {shop?.consolidated && <Badge variant="yellow">Smart Rounded</Badge>}
+                            </div>
+                            <div className="h-2 bg-cream-300 rounded-full overflow-hidden">
+                                <motion.div
+                                    className="h-full bg-primary-500 rounded-full"
+                                    initial={false}
+                                    animate={{width: `${progressPct}%`}}
+                                    transition={{type: "spring", stiffness: 260, damping: 28}}
+                                />
+                            </div>
+                        </div>
+                    ) : (
+                        <p className="text-sm text-gray-500">
+                            Your combined ingredients appear here automatically as you add dishes.
+                        </p>
+                    )}
                 </div>
 
-                {/* Progress Strip inside Header */}
-                {totalCount > 0 && (
-                    <div className="px-5 sm:px-6 py-3 bg-[#fbf8f1] border-t-2 border-[#ebe6d8] flex items-center gap-4">
-                        <span className="text-xs font-bold text-gray-600 shrink-0">
-                            {allChecked
-                                ? "🎉 Cart complete!"
-                                : progressPct >= 75
-                                    ? "Almost done!"
-                                    : progressPct >= 50
-                                        ? "Halfway there!"
-                                        : "In cart"}
-                        </span>
-                        <div className="flex-1 h-3 bg-[#e8e2d2] rounded-full overflow-hidden">
-                            <motion.div
-                                className="h-full bg-gradient-to-r from-sky-400 to-primary-500 rounded-full"
-                                initial={false}
-                                animate={{width: `${progressPct}%`}}
-                                transition={{type: "spring", stiffness: 260, damping: 28}}
-                            />
-                        </div>
-                        <span className="font-display text-sm font-bold text-primary-700 tabular-nums shrink-0">
-                            {checkedCount}/{totalCount}
-                        </span>
-                    </div>
-                )}
+                <div className="hidden md:block relative overflow-hidden rounded-r-2xl border-l border-cream-300">
+                    <img
+                        src="/art/hero-shop.jpg"
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 w-full h-full object-cover"
+                    />
+                </div>
             </section>
 
+            {consolidate.isPending && (
+                <p role="status" className="text-sm text-amber-950 bg-butter-50 border border-butter-300 rounded-2xl p-3.5">
+                    Smart Round is matching your list to store package sizes…
+                </p>
+            )}
+
             {consolidate.error && (
-                <p role="alert" className="text-sm text-red-700 bg-red-50 border-2 border-red-200 rounded-2xl p-3.5">
+                <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-2xl p-3.5">
                     {consolidate.error.message}
                 </p>
             )}
 
             {shop?.consolidated_stale && (
-                <div className="rounded-2xl bg-butter-50 border-2 border-butter-300 px-4 py-3 text-sm text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-2xl bg-butter-50 border border-butter-300 px-4 py-3 text-sm text-amber-950 flex flex-wrap items-center justify-between gap-2">
                     <span>
-                        Your batch changed, so you’re seeing exact recalculated amounts. Tap <strong>Smart Round</strong> to re-optimize for store packages.
+                        Your batch changed, so you’re seeing exact amounts again.
                     </span>
+                    {batch && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            loading={consolidate.isPending}
+                            disabled={!settings.hasOpenRouterKey}
+                            onClick={() => consolidate.mutate(batch.id)}
+                        >
+                            Smart Round again
+                        </Button>
+                    )}
                 </div>
             )}
 
             {isLoading && <GroceryListSkeleton/>}
 
             {!isLoading && totalCount === 0 && (
-                <div className="rounded-3xl border-2 border-dashed border-[#ded7c5] bg-white/70 p-10 text-center space-y-3">
+                <div className="rounded-3xl border border-dashed border-cream-400 bg-white/70 p-10 text-center space-y-3">
                     <img
                         src="/art/hero-shop.jpg"
                         alt="Empty market bag"
-                        className="w-36 h-24 object-cover rounded-2xl mx-auto opacity-85 border-2 border-[#ebe6d8]"
+                        className="w-36 h-24 object-cover rounded-2xl mx-auto opacity-85 border border-cream-300"
                     />
                     <p className="font-display text-xl font-bold text-gray-800">
                         Your market bag is empty
@@ -396,72 +407,39 @@ export function ShopView() {
                 </div>
             )}
 
-            {/* ── AISLE FILTER PILLS + HIDE CHECKED ── */}
-            {totalCount > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                            type="button"
-                            onClick={() => setSelectedSection("all")}
-                            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border-2 transition-all ${
-                                selectedSection === "all"
-                                    ? "bg-gray-900 border-gray-900 text-white shadow-[0_2px_0_#000]"
-                                    : "bg-white border-[#ebe6d8] text-gray-600 hover:border-gray-300"
-                            }`}
-                        >
-                            All aisles ({uncheckedCount})
-                        </button>
-                        {activeSections.map((sec) => {
-                            const meta = SECTION_META[sec];
-                            const list = itemsBySection[sec] ?? [];
-                            const rem = list.filter((i) => !i.checked).length;
-                            const active = selectedSection === sec;
-                            return (
-                                <button
-                                    key={sec}
-                                    type="button"
-                                    onClick={() => setSelectedSection(active ? "all" : sec)}
-                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border-2 transition-all ${
-                                        active
-                                            ? "bg-sky-500 border-sky-600 text-white shadow-[0_2px_0_#0369a1]"
-                                            : rem === 0
-                                                ? "bg-primary-50/70 border-primary-200 text-primary-700"
-                                                : "bg-white border-[#ebe6d8] text-gray-700 hover:border-sky-300"
-                                    }`}
-                                >
-                                    <span>{meta.emoji}</span>
-                                    <span>{meta.short}</span>
-                                    <span
-                                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold ${
-                                            active
-                                                ? "bg-white/25 text-white"
-                                                : rem === 0
-                                                    ? "bg-primary-200/70 text-primary-800"
-                                                    : "bg-[#f4f1e8] text-gray-600"
-                                        }`}
-                                    >
-                                        {rem === 0 ? "✓" : rem}
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    {checkedCount > 0 && (
-                        <button
-                            type="button"
-                            onClick={() => setHideChecked((v) => !v)}
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-gray-900 px-2.5 py-1.5 rounded-xl hover:bg-[#f4f1e8] transition-colors"
-                        >
-                            {hideChecked ? <Eye size={14}/> : <EyeOff size={14}/>}
-                            {hideChecked ? `Show ${checkedCount} checked` : "Hide checked"}
-                        </button>
-                    )}
+            {/* ── AISLE FILTERS ── */}
+            {activeSections.length > 1 && (
+                <div className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-1.5 overflow-x-auto sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {(["all", ...activeSections] as const).map((sec) => {
+                        const active = selectedSection === sec;
+                        const remaining =
+                            sec === "all"
+                                ? uncheckedCount
+                                : (itemsBySection[sec] ?? []).filter((i) => !i.checked).length;
+                        return (
+                            <button
+                                key={sec}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setSelectedSection(active ? "all" : sec)}
+                                className={`shrink-0 min-h-11 sm:min-h-9 px-3.5 rounded-full text-xs font-semibold border transition-colors ${
+                                    active
+                                        ? "bg-gray-900 border-gray-900 text-white"
+                                        : "bg-white border-cream-400 text-gray-700 hover:border-gray-500"
+                                }`}
+                            >
+                                {sec === "all" ? "All" : SECTION_META[sec].short}{" "}
+                                <span className={active ? "text-white/80" : "text-gray-500"}>
+                                    {remaining === 0 ? "✓" : remaining}
+                                </span>
+                            </button>
+                        );
+                    })}
                 </div>
             )}
 
-            {/* ── AISLE CARDS ── */}
-            <div className="space-y-4">
+            {/* ── AISLES ── */}
+            <div className="space-y-3">
                 {visibleSections.map((section) => {
                     const allItems = itemsBySection[section] ?? [];
                     const displayedItems = hideChecked
@@ -470,92 +448,75 @@ export function ShopView() {
                     if (displayedItems.length === 0) return null;
 
                     const sectionChecked = allItems.filter((i) => i.checked).length;
-                    const sectionDone = sectionChecked === allItems.length;
                     const meta = SECTION_META[section];
 
                     return (
                         <motion.section
                             key={section}
-                            layout
-                            className="rounded-3xl bg-white border-2 border-[#ebe6d8] shadow-[0_4px_0_#ebe6d8] overflow-hidden"
+                            layout="position"
+                            className="rounded-2xl bg-white border border-cream-300 shadow-card overflow-hidden"
                         >
-                            <div className="px-5 py-3.5 bg-[#fbf8f1] border-b-2 border-[#ebe6d8] flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2.5">
-                                    <span className="text-xl leading-none">{meta.emoji}</span>
-                                    <h2 className="font-display text-lg font-bold text-gray-900">
-                                        {meta.label}
-                                    </h2>
-                                </div>
-                                <span
-                                    className={`text-xs font-extrabold px-2.5 py-1 rounded-full ${
-                                        sectionDone
-                                            ? "bg-primary-100 text-primary-800"
-                                            : "bg-white border border-[#e3dccb] text-gray-600"
-                                    }`}
-                                >
-                                    {sectionDone ? "✓ All grabbed" : `${sectionChecked}/${allItems.length}`}
+                            <div className="px-4 py-2.5 bg-cream-100 border-b border-cream-300 flex items-center justify-between gap-2">
+                                <h2 className="font-display text-base font-semibold text-gray-900 flex items-center gap-2">
+                                    <span aria-hidden="true">{meta.emoji}</span>
+                                    {meta.label}
+                                </h2>
+                                <span className="text-xs font-semibold text-gray-500 tabular-nums">
+                                    {sectionChecked === allItems.length
+                                        ? "All in cart"
+                                        : `${sectionChecked} of ${allItems.length}`}
                                 </span>
                             </div>
 
-                            <div className="divide-y divide-[#f2ede0] px-3 sm:px-4 py-1">
+                            <div className="divide-y divide-cream-200">
                                 <AnimatePresence initial={false}>
-                                    {displayedItems.map((item) => (
-                                        <motion.div
-                                            key={item.item_key}
-                                            layout
-                                            initial={{opacity: 0, y: -4}}
-                                            animate={{opacity: 1, y: 0}}
-                                            exit={{opacity: 0, height: 0}}
-                                            transition={{duration: 0.16}}
-                                            className="py-2.5"
-                                        >
-                                            <div className="flex items-center gap-3 px-1.5 py-1 rounded-2xl hover:bg-[#fbf8f1] transition-colors">
-                                                <SpringCheck
-                                                    checked={item.checked}
-                                                    onChange={() => handleToggle(item)}
-                                                    accent="sky"
-                                                    size="md"
-                                                    label={`Mark ${item.ingredient_name} as ${item.checked ? "unchecked" : "checked"}`}
-                                                />
-
-                                                <div
-                                                    onClick={() => handleToggle(item)}
-                                                    className="flex-1 min-w-0 cursor-pointer"
-                                                >
-                                                    <div className="flex flex-wrap items-baseline gap-x-2">
+                                    {displayedItems.map((item) => {
+                                        const detail = [shelfNote(item), dishSummary(item.source_recipes)]
+                                            .filter(Boolean)
+                                            .join(" · ");
+                                        const menuOpen = dismissMenuKey === item.item_key;
+                                        return (
+                                            <motion.div
+                                                key={item.item_key}
+                                                layout="position"
+                                                initial={{opacity: 0, y: -4}}
+                                                animate={{opacity: 1, y: 0}}
+                                                exit={{opacity: 0, height: 0}}
+                                                transition={{duration: 0.16}}
+                                            >
+                                                <div className="flex items-stretch">
+                                                    <button
+                                                        type="button"
+                                                        role="checkbox"
+                                                        aria-checked={item.checked}
+                                                        onClick={() => handleToggle(item)}
+                                                        className="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 pr-2 py-2 text-left hover:bg-cream-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 transition-colors"
+                                                    >
+                                                        <CheckMark checked={item.checked}/>
+                                                        <span className="flex-1 min-w-0">
+                                                            <span
+                                                                className={`block text-[15px] leading-snug font-semibold ${
+                                                                    item.checked
+                                                                        ? "line-through text-gray-500"
+                                                                        : "text-gray-900"
+                                                                }`}
+                                                            >
+                                                                {item.ingredient_name}
+                                                            </span>
+                                                            {detail && !item.checked && (
+                                                                <span className="block text-xs text-gray-500 truncate">
+                                                                    {detail}
+                                                                </span>
+                                                            )}
+                                                        </span>
                                                         <span
-                                                            className={`text-[15px] font-semibold transition-colors ${
-                                                                item.checked
-                                                                    ? "line-through text-gray-400"
-                                                                    : "text-gray-900"
+                                                            className={`shrink-0 text-sm font-semibold tabular-nums ${
+                                                                item.checked ? "text-gray-500" : "text-gray-900"
                                                             }`}
                                                         >
-                                                            {item.ingredient_name}
+                                                            {formatAmount(item.quantity, item.unit)}
                                                         </span>
-                                                        {item.notes && (
-                                                            <span className="text-xs text-gray-500">
-                                                                ({item.notes})
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    {item.source_recipes.length > 0 && (
-                                                        <p className="text-[11px] text-gray-400 mt-0.5 truncate">
-                                                            {item.source_recipes.join(" · ")}
-                                                        </p>
-                                                    )}
-                                                </div>
-
-                                                <div className="flex items-center gap-2 shrink-0">
-                                                    <span
-                                                        className={`text-sm font-bold tabular-nums px-2.5 py-1 rounded-xl ${
-                                                            item.checked
-                                                                ? "bg-transparent text-gray-300"
-                                                                : "bg-[#f4f1e8] text-gray-800"
-                                                        }`}
-                                                    >
-                                                        {formatQty(item.quantity)}
-                                                        {item.unit ? ` ${item.unit}` : ""}
-                                                    </span>
+                                                    </button>
 
                                                     {item.is_custom ? (
                                                         <button
@@ -567,67 +528,66 @@ export function ShopView() {
                                                                     itemId: item.id,
                                                                 })
                                                             }
-                                                            className="p-1.5 rounded-xl text-gray-300 hover:text-flame-600 hover:bg-flame-50 transition-colors"
-                                                            title="Delete custom item"
+                                                            className="w-[72px] shrink-0 inline-flex items-center justify-center text-gray-500 hover:text-flame-600 hover:bg-flame-50 transition-colors"
+                                                            aria-label={`Delete ${item.ingredient_name}`}
+                                                            title="Delete item"
                                                         >
-                                                            <Trash2 size={14}/>
+                                                            <Trash2 size={16}/>
                                                         </button>
                                                     ) : (
                                                         <button
                                                             type="button"
+                                                            aria-expanded={menuOpen}
+                                                            aria-label={`Already have ${item.ingredient_name}`}
                                                             onClick={() =>
-                                                                setDismissMenuKey(
-                                                                    dismissMenuKey === item.item_key
-                                                                        ? null
-                                                                        : item.item_key
-                                                                )
+                                                                setDismissMenuKey(menuOpen ? null : item.item_key)
                                                             }
-                                                            className={`text-[11px] font-bold px-2.5 py-1 rounded-xl border transition-colors ${
-                                                                dismissMenuKey === item.item_key
-                                                                    ? "bg-gray-900 border-gray-900 text-white"
-                                                                    : "border-[#e5dfd0] text-gray-500 hover:bg-white hover:text-gray-900"
+                                                            className={`w-[72px] shrink-0 text-xs font-semibold transition-colors ${
+                                                                menuOpen
+                                                                    ? "bg-cream-200 text-gray-900"
+                                                                    : "text-gray-500 hover:bg-cream-100 hover:text-gray-900"
                                                             }`}
-                                                            title="Already have this at home?"
                                                         >
                                                             Have it
                                                         </button>
                                                     )}
                                                 </div>
-                                            </div>
 
-                                            {/* Animated inline "Already have it" drawer */}
-                                            <AnimatePresence>
-                                                {dismissMenuKey === item.item_key && (
-                                                    <motion.div
-                                                        initial={{opacity: 0, height: 0}}
-                                                        animate={{opacity: 1, height: "auto"}}
-                                                        exit={{opacity: 0, height: 0}}
-                                                        className="overflow-hidden"
-                                                    >
-                                                        <div className="mt-2 ml-10 mr-2 flex flex-wrap items-center gap-2 rounded-2xl bg-[#f7f3e8] border-2 border-[#e8e1ce] px-3.5 py-2.5 text-xs">
-                                                            <span className="font-semibold text-gray-700">
-                                                                Already have {item.ingredient_name}?
-                                                            </span>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleDismiss(item, false)}
-                                                                className="px-3 py-1.5 rounded-xl bg-white border border-[#ded7c5] font-bold text-gray-700 hover:bg-gray-50"
-                                                            >
-                                                                Skip this trip
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleDismiss(item, true)}
-                                                                className="px-3 py-1.5 rounded-xl bg-primary-500 text-white font-bold hover:bg-primary-600 shadow-[0_2px_0_#137b3b]"
-                                                            >
-                                                                Always in my pantry
-                                                            </button>
-                                                        </div>
-                                                    </motion.div>
-                                                )}
-                                            </AnimatePresence>
-                                        </motion.div>
-                                    ))}
+                                                <AnimatePresence>
+                                                    {menuOpen && (
+                                                        <motion.div
+                                                            initial={{opacity: 0, height: 0}}
+                                                            animate={{opacity: 1, height: "auto"}}
+                                                            exit={{opacity: 0, height: 0}}
+                                                            className="overflow-hidden bg-cream-200"
+                                                        >
+                                                            <div className="px-4 py-3 space-y-2.5">
+                                                                {item.source_recipes.length > 0 && (
+                                                                    <p className="text-xs text-gray-600">
+                                                                        For {item.source_recipes.join(", ")}
+                                                                    </p>
+                                                                )}
+                                                                <div className="flex flex-wrap gap-2">
+                                                                    <Button
+                                                                        variant="outline"
+                                                                        onClick={() => handleDismiss(item, false)}
+                                                                    >
+                                                                        Skip this trip
+                                                                    </Button>
+                                                                    <Button
+                                                                        variant="outline"
+                                                                        onClick={() => handleDismiss(item, true)}
+                                                                    >
+                                                                        Always in my pantry
+                                                                    </Button>
+                                                                </div>
+                                                            </div>
+                                                        </motion.div>
+                                                    )}
+                                                </AnimatePresence>
+                                            </motion.div>
+                                        );
+                                    })}
                                 </AnimatePresence>
                             </div>
                         </motion.section>
@@ -635,11 +595,17 @@ export function ShopView() {
                 })}
             </div>
 
+            {hideChecked && checkedCount > 0 && (
+                <Button variant="ghost" className="w-full" onClick={() => setHideChecked(false)}>
+                    <Eye size={15}/> Show {checkedCount} checked
+                </Button>
+            )}
+
             {/* Dismissed / Already Have Tray */}
             {shop && shop.dismissed_items.length > 0 && (
-                <details className="rounded-3xl bg-white border-2 border-[#ebe6d8] p-4">
+                <details className="rounded-3xl bg-white border border-cream-300 p-4">
                     <summary className="text-sm font-bold text-gray-600 cursor-pointer inline-flex items-center gap-2">
-                        <EyeOff size={15} className="text-gray-400"/>
+                        <EyeOff size={15} className="text-gray-500"/>
                         Skipped items you already have ({shop.dismissed_items.length})
                     </summary>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -648,7 +614,7 @@ export function ShopView() {
                                 key={item.item_key}
                                 type="button"
                                 onClick={() => handleRestore(item)}
-                                className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f1e8] hover:bg-primary-50 border border-[#e6dfd0] px-3 py-1 text-xs font-medium text-gray-700 transition-colors"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-cream-200 hover:bg-primary-50 border border-cream-300 px-3 py-1 text-xs font-medium text-gray-700 transition-colors"
                                 title="Click to add back to shopping list"
                             >
                                 <span>{item.ingredient_name}</span>
@@ -666,7 +632,7 @@ export function ShopView() {
                     animate={{scale: 1, opacity: 1}}
                     className="tactile-panel bg-gradient-to-r from-primary-50 via-white to-butter-50 border-primary-300 p-6 text-center space-y-3"
                 >
-                    <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500 text-white shadow-[0_3px_0_#137b3b] mx-auto">
+                    <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500 text-white mx-auto">
                         <PartyPopper size={28}/>
                     </div>
                     <p className="font-display text-2xl font-bold text-gray-900">
@@ -693,7 +659,7 @@ export function ShopView() {
                 <div className="space-y-6">
                     {/* 1-tap quick essentials */}
                     <div className="space-y-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                             Quick 1-tap adds
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -703,20 +669,19 @@ export function ShopView() {
                                     whileTap={{scale: 0.94}}
                                     type="button"
                                     onClick={() => handleQuickExtra(extra)}
-                                    className="inline-flex items-center gap-1.5 rounded-full bg-white border-2 border-[#ebe6d8] hover:border-sky-400 hover:bg-sky-50 px-3 py-1.5 text-xs font-bold text-gray-800 shadow-[0_2px_0_#ebe6d8] transition-colors"
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-white border border-cream-300 hover:border-primary-400 hover:bg-primary-50 px-3.5 py-2 text-xs font-semibold text-gray-800 shadow-card transition-colors"
                                 >
-                                    <span>{extra.emoji}</span>
                                     <span>{extra.name}</span>
-                                    <Plus size={12} className="text-sky-600"/>
+                                    <Plus size={12} className="text-primary-600"/>
                                 </motion.button>
                             ))}
                         </div>
                     </div>
 
-                    <div className="border-t-2 border-[#ebe6d8] pt-5">
+                    <div className="border-t border-cream-300 pt-5">
                         <form onSubmit={handleAddCustom} className="space-y-4">
                             <div>
-                                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
                                     Item name
                                 </label>
                                 <input
@@ -724,13 +689,13 @@ export function ShopView() {
                                     onChange={(e) => setCustomName(e.target.value)}
                                     placeholder="e.g. Sparkling water, cilantro, butter…"
                                     autoFocus
-                                    className="w-full rounded-2xl border-2 border-[#e5dfd0] bg-white px-4 py-2.5 text-sm font-medium focus:border-primary-500 focus:outline-none"
+                                    className="field"
                                 />
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
                                         Quantity
                                     </label>
                                     <input
@@ -739,24 +704,24 @@ export function ShopView() {
                                         min={0.1}
                                         value={customQty}
                                         onChange={(e) => setCustomQty(e.target.value)}
-                                        className="w-full rounded-2xl border-2 border-[#e5dfd0] bg-white px-3.5 py-2.5 text-sm font-semibold focus:border-primary-500 focus:outline-none"
+                                        className="field"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
                                         Unit (optional)
                                     </label>
                                     <input
                                         value={customUnit}
                                         onChange={(e) => setCustomUnit(e.target.value)}
                                         placeholder="box, lb, bunch…"
-                                        className="w-full rounded-2xl border-2 border-[#e5dfd0] bg-white px-3.5 py-2.5 text-sm font-medium focus:border-primary-500 focus:outline-none"
+                                        className="field"
                                     />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
                                     Store aisle
                                 </label>
                                 <div className="flex flex-wrap gap-2">
@@ -768,14 +733,13 @@ export function ShopView() {
                                                 key={sec}
                                                 type="button"
                                                 onClick={() => setCustomSection(sec)}
-                                                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold border-2 transition-all ${
+                                                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold border transition-all ${
                                                     active
-                                                        ? "bg-primary-500 border-primary-600 text-white shadow-[0_2px_0_#137b3b]"
-                                                        : "bg-white border-[#ebe6d8] text-gray-700 hover:border-primary-300"
+                                                        ? "bg-primary-500 border-primary-600 text-white"
+                                                        : "bg-white border-cream-300 text-gray-700 hover:border-primary-300"
                                                 }`}
                                             >
-                                                <span>{meta.emoji}</span>
-                                                <span>{meta.short}</span>
+                                                {meta.short}
                                             </button>
                                         );
                                     })}
