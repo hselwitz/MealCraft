@@ -19,7 +19,7 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
     openRouterModel: "anthropic/claude-sonnet-4",
-    imageModel: "google/gemini-2.5-flash-image",
+    imageModel: "openai/gpt-image-2.5-sunburst",
     autoGenerateArt: true,
     hasOpenRouterKey: false,
     openRouterKeySource: null,

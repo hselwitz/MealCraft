@@ -312,7 +312,7 @@ async def generate_recipe_art_endpoint(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    """Generate or regenerate custom gouache food artwork for a recipe on demand."""
+    """Generate or regenerate the image for a recipe on demand."""
     from app.services.recipe_art import generate_recipe_art
 
     recipe = await _load_recipe(recipe_id, db)

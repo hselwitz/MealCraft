@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {Link, useNavigate, useParams} from "react-router-dom";
 import {motion} from "framer-motion";
-import {Check, ChevronLeft, Clock, Flame, Loader2, Minus, Palette, Pencil, Plus, Sparkles, Users} from "lucide-react";
+import {Check, ChevronLeft, Clock, Flame, Loader2, Minus, ImagePlus, Pencil, Plus, Sparkles, Users} from "lucide-react";
 import {CookingFeedback} from "@/components/CookingFeedback";
 import {DishThumb} from "@/components/DishArt";
 import {RecipeEditor} from "@/components/RecipeEditor";
@@ -135,25 +135,25 @@ export function RecipeDetail() {
                                 onClick={() => generateArt.mutate(recipe.id)}
                                 title={
                                     settings.hasOpenRouterKey
-                                        ? "Generate custom gouache food art for this recipe"
-                                        : "Add an OpenRouter API key in Settings to paint custom art"
+                                        ? "Generate a photorealistic image of this recipe"
+                                        : "Add an OpenRouter API key in Settings to create an image"
                                 }
                                 className="inline-flex items-center gap-1.5 rounded-full bg-white/95 hover:bg-white backdrop-blur px-3.5 py-1.5 text-xs font-semibold text-gray-800 shadow-md border border-white/80 disabled:opacity-60 transition-all shrink-0"
                             >
                                 {generateArt.isPending ? (
                                     <>
                                         <Loader2 size={13} className="animate-spin text-flame-500"/>
-                                        Painting…
+                                        Creating…
                                     </>
                                 ) : recipe.image_url ? (
                                     <>
-                                        <Palette size={13} className="text-flame-500"/>
-                                        Repaint art
+                                        <ImagePlus size={13} className="text-flame-500"/>
+                                        New image
                                     </>
                                 ) : (
                                     <>
                                         <Sparkles size={13} className="text-flame-500"/>
-                                        Paint custom art
+                                        Create image
                                     </>
                                 )}
                             </motion.button>

@@ -236,17 +236,17 @@ export function Settings() {
                 <div className="pt-2 border-t border-cream-300 space-y-3">
                     <div>
                         <label htmlFor="openrouter-image-model" className="block text-sm font-semibold text-gray-800 mb-2">
-                            Recipe Art Model
+                            Recipe Image Model
                         </label>
                         <input
                             id="openrouter-image-model"
                             value={imageModel}
                             onChange={(e) => {setImageModel(e.target.value); setSaved(false);}}
-                            placeholder="google/gemini-2.5-flash-image"
+                            placeholder="openai/gpt-image-2.5-sunburst"
                             className="field"
                         />
                         <p className="text-xs text-gray-500 mt-1.5">
-                            Paints custom gouache food art for each recipe (e.g. <code>google/gemini-2.5-flash-image</code> or <code>google/gemini-3.1-flash-image</code>).
+                            Creates a photorealistic image of each recipe (e.g. <code>openai/gpt-image-2.5-sunburst</code> or <code>google/gemini-nano-banana-3</code>).
                         </p>
                     </div>
                     <label className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer">
@@ -256,7 +256,7 @@ export function Settings() {
                             onChange={(e) => update("autoGenerateArt", e.target.checked)}
                             className="h-4 w-4 rounded accent-primary-500"
                         />
-                        <span>Automatically paint custom art when new recipes are generated</span>
+                        <span>Automatically create an image when new recipes are generated</span>
                     </label>
                 </div>
                 {settings.openRouterKeySource === "settings" && (

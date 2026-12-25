@@ -54,7 +54,7 @@ Menus, recipes, prep timelines, and dish artwork are generated through OpenRoute
 | **Shop** | A combined list, scaled to your portions and grouped by aisle, that updates as the batch changes. Add extras, skip what you have, copy the list, or open items in Amazon Fresh. **Smart Round** optionally uses AI to merge near-duplicates and round to package sizes. |
 | **Cook** | **Kitchen Conductor** turns the batch into one timeline across oven, stove, microwave, prep, and packing, with timers, equipment, storage, and reheating guidance. **Focus Cook** shows one step at a time, full screen. |
 | **Library** | Search and filter recipes, generate a new one, write or edit your own, and list the "usuals" you already cook. Save favorites and record whether a dish is worth repeating; Discover uses that feedback. |
-| **Recipe art** | New recipes get a custom gouache-style illustration, which you can repaint. Dishes without one use bundled artwork. |
+| **Recipe images** | New recipes get a photorealistic image, which you can regenerate. Dishes without one use bundled artwork. |
 | **Settings** | Choose your OpenRouter models and set servings, difficulty, pantry staples, and dietary preferences. |
 
 ---
@@ -153,7 +153,7 @@ Tests use isolated databases and mocked model responses; live OpenRouter generat
 ## Settings
 
 Enter your OpenRouter API key and a model ID under **Settings → OpenRouter**, then click **Save**.
-The text model must support tool calling, and the recipe art model must support image output.
+The text model must support tool calling, and the recipe image model must support image output.
 Keys are stored in the server SQLite database (including its backups), never returned by the settings API,
 and can be replaced or removed in Settings. An environment key is used when no saved key exists.
 Without a key, you can still write recipes, build batches, and use the exact shopping list.
@@ -161,8 +161,8 @@ Without a key, you can still write recipes, build batches, and use the exact sho
 | Setting | Options | Effect |
 |---------|---------|--------|
 | **Model** | OpenRouter model ID | Generates menus, recipes, timelines, and Smart Round lists |
-| **Recipe Art Model** | OpenRouter model ID | Paints recipe illustrations |
-| **Automatic art** | On / Off | Paints art whenever a recipe is generated; turn it off to avoid the extra image requests |
+| **Recipe Image Model** | OpenRouter model ID | Creates recipe images |
+| **Automatic images** | On / Off | Creates an image whenever a recipe is generated; turn it off to avoid the extra image requests |
 | **Recipe Complexity** | Easy / Medium / Hard | Difficulty ceiling for generated menus and recipes. Single dishes added from Discover are always easy |
 | **Ingredient Variety** | More variety / Balanced / Minimal | Guides how Smart Round consolidates the shopping list |
 | **Default servings** | 1–6 people | Sets starting portions; dishes added from Library start at double this |
@@ -206,7 +206,7 @@ Generation tasks include:
 Cut-off completions automatically retry once with a larger output allowance. Partial recipe output is never saved.
 
 **Menu building** generates up to three recipes at once and streams progress over SSE. Dishes are added to the batch
-only after every recipe succeeds. **Recipe art** is then painted in the background.
+only after every recipe succeeds. **Recipe images** are then created in the background.
 
 The API still includes the older calendar plan, workflow, grocery list, and leftovers endpoints, but the current UI does not use them.
 
@@ -258,7 +258,7 @@ cp -R mealcraft/backend/data ~/mealcraft-backup
 |----------|---------|-------------|
 | `OPENROUTER_API_KEY` | *(empty)* | Fallback key; you can enter one in Settings instead |
 | `OPENROUTER_MODEL` | `anthropic/claude-sonnet-4` | Default text model; can be changed in Settings |
-| `OPENROUTER_IMAGE_MODEL` | `google/gemini-2.5-flash-image` | Default recipe art model; can be changed in Settings |
+| `OPENROUTER_IMAGE_MODEL` | `openai/gpt-image-2.5-sunburst` | Default recipe image model; can be changed in Settings |
 | `CALORIE_TARGET` | `2500` | Default daily calorie target, used until one is saved in Settings |
 | `MAX_DIFFICULTY` | `medium` | Default recipe complexity (`easy`, `medium`, or `hard`), used until one is saved in Settings |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./data/mealcraft.db` | SQLAlchemy connection string |

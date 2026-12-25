@@ -1,4 +1,4 @@
-"""Per-recipe custom gouache food art generation via OpenRouter image models."""
+"""Per-recipe photorealistic food image generation via OpenRouter image models."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import base64
 import logging
 import re
 import uuid
+import zlib
 from pathlib import Path
 
 import httpx
@@ -24,12 +25,12 @@ from app.routers.settings import DEFAULT_SETTINGS, SETTINGS_ID
 
 logger = logging.getLogger(__name__)
 
+# The most detailed models can take over a minute per image.
+_REQUEST_TIMEOUT = 180.0
+
 _BG_SEMAPHORE = asyncio.Semaphore(2)
 _BG_TASKS: set[asyncio.Task] = set()
 
-_DATA_URI_RE = re.compile(
-    r"data:image/(?P<mime>[a-zA-Z0-9.+-]+);base64,(?P<b64>[A-Za-z0-9+/=\s]+)"
-)
 _SAFE_FILENAME_RE = re.compile(r"^[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$")
 
 
@@ -49,101 +50,134 @@ def resolve_art_file(filename: str) -> Path | None:
     return candidate
 
 
+# Things that go into a dish but can't be seen on the plate.
+_UNSEEN_RE = re.compile(
+    r"\b(salt|black pepper|white pepper|peppercorns?|water|broth|stock|oil|vinegar|wine|garlic"
+    r"|paprika|cumin|coriander|turmeric|cinnamon|cardamom|cayenne|nutmeg|oregano|seasoning|powder"
+    r"|bay lea(?:f|ves)|cornstarch|flour|sugar|baking soda|yeast|extract|honey|soy sauce"
+    r"|fish sauce|worcestershire|tomato paste)\b|^dried |^(?:un)?salted butter$|^butter$",
+    re.IGNORECASE,
+)
+# Sauces are described as a coating; listed as foods they turn up as blobs on the side.
+_COATING_RE = re.compile(
+    r"\b(glaze|sauce|paste|adobo|pesto|marinade|coconut milk|crushed tomatoes|heavy cream)\b",
+    re.IGNORECASE,
+)
+_SHAPE_RE = re.compile(
+    r"\b(cut|sliced?|diced?|halved|cubed|shredded|wedges|strips|crumbled|skin-on|skinless)\b",
+    re.IGNORECASE,
+)
+_INCHES_RE = re.compile(r"\b[\d./-]+-inch\s+", re.IGNORECASE)
+_LABEL_RE = re.compile(r"\b(store-bought|frozen)\s+", re.IGNORECASE)
+_MAX_VISIBLE = 8
+
+_SURFACES = (
+    "dark walnut table",
+    "worn pale oak table",
+    "matte blue-gray stone surface",
+    "charcoal slate surface",
+    "warm cream linen tablecloth",
+)
+_STORAGE_RE = re.compile(r"\b(stores?|fridge|refrigerat\w*|freez\w*|leftovers?|reheats?)\b", re.I)
+
+_VESSELS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bbowls?\b", re.I), "handmade ceramic bowl"),
+    (re.compile(r"\bsheet[- ]pan\b", re.I), "metal sheet pan"),
+    (re.compile(r"\b(soup|stew|curry|chili|chowder)\b", re.I), "deep ceramic bowl"),
+    (re.compile(r"\b(stuffed|casserole|lasagna|gratin)\b", re.I), "ceramic baking dish"),
+    (re.compile(r"\b(skillet|one-pan|stir[- ]fry|fried rice)\b", re.I), "skillet"),
+]
+
+
+def _visible_ingredients(recipe: Recipe) -> tuple[list[str], list[str]]:
+    """Return (foods, coatings) a viewer would actually see, required ones first."""
+    foods: dict[str, None] = {}
+    coatings: dict[str, None] = {}
+    for ri in sorted(recipe.recipe_ingredients or [], key=lambda ri: bool(ri.is_optional)):
+        name = ri.ingredient.canonical_name if ri.ingredient else ""
+        if not name:
+            continue
+        coating = _COATING_RE.search(name)
+        if _UNSEEN_RE.search(name) and not (coating and "glaze" in name.lower()):
+            continue
+        name = _LABEL_RE.sub("", name)
+        if coating:
+            coatings.setdefault(name)
+            continue
+        # Keep only how the food is cut; exact inches make the model draw neat cubes
+        parts = re.split(r"[;,(]| with ", ri.prep_note or "")
+        cuts = [_INCHES_RE.sub("", part).strip() for part in parts if _SHAPE_RE.search(part)]
+        foods.setdefault(f"{name} ({', '.join(cuts)})" if cuts else name)
+    return list(foods)[:_MAX_VISIBLE], list(coatings)[:2]
+
+
+def _vessel(title: str) -> str:
+    return next((v for pattern, v in _VESSELS if pattern.search(title)), "handmade ceramic plate")
+
+
+def _surface(recipe_id: str) -> str:
+    """Vary the table across the library while keeping it the same when an image is remade."""
+    return _SURFACES[zlib.adler32(recipe_id.encode()) % len(_SURFACES)]
+
+
+def _serving_note(description: str) -> str:
+    """First sentence of the description: how the dish is served, e.g. "with crisp slaw"."""
+    first = re.split(r"(?<=[.!?])\s", description.strip())[0]
+    return "" if _STORAGE_RE.search(first) else first
+
+
 def build_art_prompt(recipe: Recipe) -> str:
-    ing_names = [
-        ri.ingredient.canonical_name
-        for ri in (recipe.recipe_ingredients or [])
-        if getattr(ri, "ingredient", None) and ri.ingredient.canonical_name
-    ][:8]
-    tags = [str(t) for t in (recipe.tags or [])[:5]]
-    desc = (recipe.description or "").strip()
-
-    details: list[str] = []
-    if desc:
-        details.append(desc)
-    if ing_names:
-        details.append(f"Visible ingredients: {', '.join(ing_names)}")
-    if tags:
-        details.append(f"Style/vibe: {', '.join(tags)}")
-
-    detail_block = " ".join(details)
+    foods, coatings = _visible_ingredients(recipe)
+    food = [_serving_note(recipe.description or "")]
+    if foods:
+        food.append(f"The only foods are {', '.join(foods)}.")
+        if coatings:
+            food.append(f"The cooked food is coated in {' and '.join(coatings)}.")
+        food.append("No other food, garnish, or sauce appears.")
+    grilled = re.search(r"\bgrill", f"{recipe.title} {recipe.description or ''}", re.IGNORECASE)
+    browning = "chargrilled" if grilled else "browned and caramelized, with no grill marks"
     return (
-        f"Warm editorial gouache food illustration of \"{recipe.title}\". "
-        f"{detail_block} "
-        "Plated appetizingly in a speckled ceramic bowl, skillet, or serving dish "
-        "seen from a 3/4 overhead angle on a warm sunlit cream linen table (#fffdf7), "
-        "with subtle hand-painted gouache brush textures, vibrant fresh herbs and garnishes, "
-        "cheerful modern cookbook magazine art style, inviting natural light. "
-        "Strictly no text, no letters, no numbers, no labels, no watermarks, no hands."
+        f'A mouthwatering editorial food photograph of "{recipe.title}" for the cover of a '
+        "modern cookbook. Real food, styled by a professional, shot on a full-frame camera with "
+        "an 85mm lens at f/3.5 from a 3/4 overhead angle, close enough to make you hungry.\n"
+        f"{' '.join(part for part in food if part)}\n"
+        "Warm, low sunlight comes from behind and to the left: it rims the food, makes the sauce "
+        "glisten, and leaves soft, warm shadows. Rich, true color with deep contrast. Tack-sharp "
+        "on the front of the food, melting softly out of focus behind.\n"
+        "Everything is cooked to its most delicious point: meat and fish cooked through and "
+        f"{browning}, never gray; vegetables bright and tender; any sauce glossy and clinging; "
+        "any rice fluffy with separate grains. Heaped generously and naturally, with irregular "
+        "pieces and small imperfections that prove it is real.\n"
+        f"One {_vessel(recipe.title)} is centered, fully visible, and nearly fills the frame. "
+        f"Behind and around it there is only a {_surface(recipe.id)}, softly blurred, filling the "
+        "whole background: no walls, windows, props, or cutlery.\n"
+        "It must be indistinguishable from a real photograph, not an illustration, 3D render, or "
+        "computer-generated image. No text, logos, watermark, or hands."
     )
 
 
-def _ext_from_bytes(data: bytes, mime_hint: str = "") -> str:
-    hint = mime_hint.lower()
-    if "png" in hint or data.startswith(b"\x89PNG"):
+def _ext_from_bytes(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG"):
         return "png"
-    if "webp" in hint or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
-    return "jpg"
+    if data.startswith(b"\xff\xd8"):
+        return "jpg"
+    return None
 
 
-async def _extract_image_bytes(
-    payload: dict, http_client: httpx.AsyncClient
-) -> tuple[bytes, str]:
-    choices = payload.get("choices") or []
-    if not choices:
-        raise ValueError("Image model returned no choices.")
-    message = choices[0].get("message") or {}
-
-    candidate_urls: list[str] = []
-
-    # 1. OpenRouter standard multimodal image output: message.images
-    for img in message.get("images") or []:
-        if isinstance(img, dict):
-            url = (img.get("image_url") or {}).get("url") or img.get("url")
-            if isinstance(url, str) and url:
-                candidate_urls.append(url)
-        elif isinstance(img, str) and img:
-            candidate_urls.append(img)
-
-    # 2. Multipart content array with image_url blocks
-    content = message.get("content")
-    if isinstance(content, list):
-        for part in content:
-            if not isinstance(part, dict):
-                continue
-            url = (part.get("image_url") or {}).get("url") or part.get("url")
-            if isinstance(url, str) and url:
-                candidate_urls.append(url)
-            elif part.get("type") == "text" and isinstance(part.get("text"), str):
-                m = _DATA_URI_RE.search(part["text"])
-                if m:
-                    candidate_urls.append(m.group(0))
-    elif isinstance(content, str):
-        m = _DATA_URI_RE.search(content)
-        if m:
-            candidate_urls.append(m.group(0))
-
-    if not candidate_urls:
+def _decode_image(payload: dict) -> tuple[bytes, str]:
+    """Return (bytes, extension) from an Images API response."""
+    encoded = next((d["b64_json"] for d in payload.get("data") or [] if d.get("b64_json")), None)
+    if not encoded:
+        raise ValueError("The image model did not return an image. Please try again.")
+    raw = base64.b64decode(encoded)
+    ext = _ext_from_bytes(raw)
+    if ext is None:
         raise ValueError(
-            "Model response did not include an image. Try an image-capable OpenRouter model such as google/gemini-2.5-flash-image."
+            "The image model returned an unsupported format. Choose a photo model in Settings."
         )
-
-    url = candidate_urls[0].strip()
-    m = _DATA_URI_RE.match(url)
-    if m:
-        raw = base64.b64decode(m.group("b64"))
-        return raw, _ext_from_bytes(raw, m.group("mime"))
-
-    if url.startswith("http://") or url.startswith("https://"):
-        resp = await http_client.get(url, timeout=60.0)
-        resp.raise_for_status()
-        raw = resp.content
-        return raw, _ext_from_bytes(raw, resp.headers.get("content-type", ""))
-
-    # Fallback: raw base64 without data: prefix
-    raw = base64.b64decode(url)
-    return raw, _ext_from_bytes(raw)
+    return raw, ext
 
 
 def _delete_old_art_file(old_url: str | None) -> None:
@@ -164,7 +198,7 @@ async def resolve_art_settings(db: AsyncSession) -> tuple[str, str, bool]:
     data = {**DEFAULT_SETTINGS, **(row.data if row else {})}
     api_key = (data.get("openRouterApiKey") or settings.openrouter_api_key or "").strip()
     image_model = (
-        data.get("imageModel") or settings.openrouter_image_model or "google/gemini-2.5-flash-image"
+        data.get("imageModel") or settings.openrouter_image_model
     ).strip()
     auto_gen = bool(data.get("autoGenerateArt", True))
     return api_key, image_model, auto_gen
@@ -177,7 +211,7 @@ async def generate_recipe_art(
     api_key: str | None = None,
     image_model: str | None = None,
 ) -> str:
-    """Generate bespoke gouache artwork for a recipe via OpenRouter and save it locally."""
+    """Generate a photorealistic image for a recipe via OpenRouter and save it locally."""
     resolved_key, resolved_model, _ = await resolve_art_settings(db)
     key = (api_key or resolved_key).strip()
     model = (image_model or resolved_model).strip()
@@ -190,9 +224,9 @@ async def generate_recipe_art(
     prompt = build_art_prompt(recipe)
     body = {
         "model": model,
-        "modalities": ["image", "text"],
-        "image_config": {"aspect_ratio": "16:9"},
-        "messages": [{"role": "user", "content": prompt}],
+        "prompt": prompt,
+        "aspect_ratio": "16:9",
+        "output_format": "jpeg",  # PNGs from the same models are several times larger
     }
     headers = {
         "Authorization": f"Bearer {key}",
@@ -201,13 +235,15 @@ async def generate_recipe_art(
 
     try:
         resp = await http_client.post(
-            "chat/completions", json=body, headers=headers, timeout=90.0
+            "images", json=body, headers=headers, timeout=_REQUEST_TIMEOUT
         )
-        # Some image models reject image_config — retry once cleanly without it
-        if resp.status_code == 400 and "image_config" in body:
-            retry_body = {k: v for k, v in body.items() if k != "image_config"}
+        # Some image models reject these options — retry once cleanly without them
+        if resp.status_code == 400:
             resp = await http_client.post(
-                "chat/completions", json=retry_body, headers=headers, timeout=90.0
+                "images",
+                json={"model": model, "prompt": prompt},
+                headers=headers,
+                timeout=_REQUEST_TIMEOUT,
             )
         resp.raise_for_status()
         payload = resp.json()
@@ -225,7 +261,7 @@ async def generate_recipe_art(
         ) from exc
 
     try:
-        img_bytes, ext = await _extract_image_bytes(payload, http_client)
+        img_bytes, ext = _decode_image(payload)
     except Exception as exc:
         logger.warning("Could not parse generated image for recipe %s: %s", recipe.id, exc)
         raise HTTPException(status_code=502, detail=str(exc)) from exc

@@ -11,7 +11,7 @@ import {
     Layers,
     Loader2,
     Minus,
-    Palette,
+    ImagePlus,
     Pencil,
     Plus,
     Search,
@@ -372,17 +372,17 @@ export function BatchHome() {
                                                             ? "opacity-100"
                                                             : "opacity-0 group-hover:opacity-100 focus:opacity-100"
                                                     }`}
-                                                    title={meal.recipe.image_url ? "Repaint custom art" : "Paint custom art for this dish"}
+                                                    title={meal.recipe.image_url ? "Make a new image" : "Create an image of this dish"}
                                                 >
                                                     {paintingRecipeId === meal.recipe_id ? (
                                                         <>
                                                             <Loader2 size={12} className="animate-spin text-flame-500"/>
-                                                            Painting…
+                                                            Creating…
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <Palette size={12} className="text-flame-500"/>
-                                                            {meal.recipe.image_url ? "Repaint" : "Paint art"}
+                                                            <ImagePlus size={12} className="text-flame-500"/>
+                                                            {meal.recipe.image_url ? "New image" : "Create image"}
                                                         </>
                                                     )}
                                                 </button>
