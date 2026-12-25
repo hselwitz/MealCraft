@@ -5,6 +5,7 @@ import unittest
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.db import Base, get_db
@@ -18,11 +19,13 @@ from app.routers.recipes import router as recipes_router
 from app.routers.settings import router as settings_router
 from app.schemas.batch import BatchPrepSession, PrepMenuIdeas
 from app.schemas.discovery import DinnerIdeas
+from app.services.batch_shopping import split_dry_unit
 
 
 class FakeBatchLLM:
     def __init__(self):
         self.last_discovery_context = None
+        self.constraints = []
 
     async def conduct_batch_prep(self, batch, meals, prefs, target_days):
         return BatchPrepSession.model_validate(
@@ -146,6 +149,7 @@ class FakeBatchLLM:
         )
 
     async def generate_recipe(self, concept, constraints):
+        self.constraints.append(constraints)
         return RecipeOutput.model_validate(
             {
                 "title": concept.split(":")[0].strip(),
@@ -301,6 +305,36 @@ class BatchStudioTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(consolidated["consolidated"])
         self.assertTrue(any(i["ingredient_name"] == "whole milk" for i in consolidated["items"]))
 
+    async def _rice_items(self, unit, r2_note=None):
+        async with self.sessions() as session:
+            rows = (await session.scalars(select(RecipeIngredient).where(RecipeIngredient.ingredient_id == "rice"))).all()
+            for row in rows:
+                if row.recipe_id == "r1":
+                    row.unit = unit
+                else:
+                    row.prep_note = r2_note
+            await session.commit()
+        bid = self.http.get("/api/batches/active").json()["id"]
+        for rid in ("r1", "r2"):
+            self.http.post(f"/api/batches/{bid}/meals", json={"recipe_id": rid, "servings": 2})
+        items = self.http.get(f"/api/batches/{bid}/shop").json()["items"]
+        return [i for i in items if i["ingredient_name"] == "jasmine rice"]
+
+    async def test_dry_units_merge_with_plain_units(self):
+        rice = await self._rice_items("cups dry", "rinsed")
+        self.assertEqual([(i["quantity"], i["unit"], i["notes"]) for i in rice], [(2.5, "cup", "dry; rinsed")])
+
+    async def test_dry_units_stay_separate_from_cooked_amounts(self):
+        rice = await self._rice_items("cups dry", "cooked and cooled")
+        self.assertEqual(sorted((i["quantity"], i["unit"]) for i in rice), [(1.0, "cups dry"), (1.5, "cup")])
+
+    def test_split_dry_unit(self):
+        for unit in ("cups dry", "dry cups", "cups (dry)", "cup, uncooked"):
+            self.assertEqual(split_dry_unit(unit), ("cup", True), unit)
+        self.assertEqual(split_dry_unit("cups"), ("cup", False))
+        self.assertEqual(split_dry_unit("dry"), ("dry", False))
+        self.assertEqual(split_dry_unit("medium (about 8 oz)"), ("medium (about 8 oz)", False))
+
     async def test_kitchen_conductor_prep_and_progress(self):
         bid = self.http.get("/api/batches/active").json()["id"]
         self.http.post(f"/api/batches/{bid}/meals", json={"recipe_id": "r1", "servings": 4})
@@ -336,6 +370,7 @@ class BatchStudioTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('"status": "complete"', stream.text)
         batch = self.http.get(f"/api/batches/{bid}").json()
         self.assertEqual(batch["dish_count"], 2)
+        self.assertEqual([c["calorie_target"] for c in self.llm.constraints], [825, 825])
 
         # Single-dish discovery receives active batch dishes in context
         ideas = self.http.post("/api/discover/ideas", json={"batch_id": bid})

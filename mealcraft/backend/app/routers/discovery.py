@@ -20,7 +20,7 @@ from app.schemas.discovery import (
     RepertoireOut,
     RepertoireUpdate,
 )
-from app.services.planner import PlannerService
+from app.services.planner import PlannerService, meal_calorie_target
 
 router = APIRouter(tags=["discovery"])
 
@@ -178,6 +178,7 @@ async def cook_idea(body: DinnerRecipeRequest, request: Request, db: AsyncSessio
         "cooking_mode": "dinner", "max_active_min": body.max_active_min,
         "target_servings": prefs["defaultServings"], "max_difficulty": "easy",
         "dietary_restrictions": prefs["dietaryRestrictions"],
+        "calorie_target": meal_calorie_target(prefs["calorieTarget"]),
         "available_ingredients_and_request": body.request,
         "convenience_tip": body.idea.convenience_tip, "cookware": body.idea.cleanup,
         "estimated_elapsed_min": body.idea.total_time_min,

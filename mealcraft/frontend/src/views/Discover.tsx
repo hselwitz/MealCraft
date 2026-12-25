@@ -767,7 +767,7 @@ export function Discover() {
 
             {/* Live SSE Modal while building menu recipes */}
             {materializing && (
-                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
+                <div className="fixed inset-0 !mt-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
                     <motion.div
                         initial={{scale: 0.92, opacity: 0}}
                         animate={{scale: 1, opacity: 1}}

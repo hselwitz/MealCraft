@@ -24,7 +24,7 @@ export function SlideDrawer({open, onClose, title, subtitle, wide, children}: Sl
     return (
         <AnimatePresence>
             {open && (
-                <div className="fixed inset-0 z-[80] flex justify-end">
+                <div className="fixed inset-0 !mt-0 z-[80] flex justify-end">
                     <motion.div
                         initial={{opacity: 0}}
                         animate={{opacity: 1}}

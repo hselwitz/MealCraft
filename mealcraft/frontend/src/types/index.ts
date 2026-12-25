@@ -117,6 +117,7 @@ export interface GenerateRecipeRequest {
     dietary_restrictions?: string[];
     max_difficulty?: "easy" | "medium" | "hard";
     target_servings?: number;
+    daily_calorie_target?: number;
 }
 
 export interface RecipeIngredientInput {

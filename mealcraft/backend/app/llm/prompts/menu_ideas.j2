@@ -23,6 +23,7 @@ Direction: {{ request.direction }}
 ## Preferences
 - Dietary restrictions (must obey strictly): {{ settings.dietaryRestrictions | default([]) | tojson }}
 - Cuisine preferences: {{ settings.cuisinePreferences | default([]) | tojson }}
+- Daily calorie target: {{ settings.calorieTarget | default(2500) }} kcal (soft guide; aim for roughly a third per serving)
 - Max recipe difficulty: {{ settings.maxDifficulty | default("medium") }}
 - Prefer store-bought condiments/sauces: {{ settings.preferStoreBought | default(true) }}
 - Pantry staples on hand: {{ settings.pantryStaples | default([]) | tojson }}

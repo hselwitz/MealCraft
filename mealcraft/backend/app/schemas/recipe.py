@@ -67,6 +67,7 @@ class RecipeGenerateRequest(BaseModel):
     dietary_restrictions: List[str] = Field(default_factory=list)
     max_difficulty: str = "medium"
     target_servings: float = 4.0
+    daily_calorie_target: Optional[int] = Field(default=None, ge=800, le=6000)
 
 
 class RecipeIngredientInput(BaseModel):

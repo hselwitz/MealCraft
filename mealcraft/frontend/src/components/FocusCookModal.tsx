@@ -118,7 +118,7 @@ export function FocusCookModal({
             role="dialog"
             aria-modal="true"
             aria-label="Focus Cook Mode"
-            className="fixed inset-0 z-[70] flex flex-col bg-[#fffdf7] overflow-y-auto"
+            className="fixed inset-0 !mt-0 z-[70] flex flex-col bg-[#fffdf7] overflow-y-auto"
         >
             <ConfettiBurst trigger={confettiTick}/>
 

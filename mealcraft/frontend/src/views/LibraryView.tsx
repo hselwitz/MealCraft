@@ -2,7 +2,7 @@ import {useState} from "react";
 import {Link, useNavigate} from "react-router-dom";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {motion} from "framer-motion";
-import {ArrowRight, BookOpen, Check, Plus, Search, Trash2, Wand2} from "lucide-react";
+import {ArrowRight, BookOpen, Check, Dices, Plus, Search, Trash2, Wand2} from "lucide-react";
 import {discoveryApi} from "@/api/discovery";
 import {CookingFeedback} from "@/components/CookingFeedback";
 import {DishThumb} from "@/components/DishArt";
@@ -89,6 +89,11 @@ export function LibraryView() {
         return true;
     });
 
+    const openRandomRecipe = () => {
+        const recipe = filteredRecipes[Math.floor(Math.random() * filteredRecipes.length)];
+        if (recipe) navigate(`/recipes/${recipe.id}`);
+    };
+
     const handleQuickAddToBatch = (recipeId: string, e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -114,6 +119,7 @@ export function LibraryView() {
             dietary_restrictions: Array.from(new Set([...settings.dietaryRestrictions, ...custom])),
             max_difficulty: settings.maxDifficulty,
             target_servings: settings.defaultServings * 2,
+            daily_calorie_target: settings.calorieTarget,
         });
         setConcept("");
         setExtraRestrictions("");
@@ -210,6 +216,18 @@ export function LibraryView() {
                                 </button>
                             ))}
                         </div>
+                    )}
+                    {tab !== "usuals" && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={filteredRecipes.length === 0}
+                            onClick={openRandomRecipe}
+                            title="Open a random recipe from these results"
+                        >
+                            <Dices size={15} aria-hidden="true"/> Surprise me
+                        </Button>
                     )}
                 </div>
             </div>

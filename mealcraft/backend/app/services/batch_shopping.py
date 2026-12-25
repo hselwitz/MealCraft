@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -64,6 +65,19 @@ _SECTION_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
         ),
     ),
 ]
+
+
+_DRY_WORD_RE = re.compile(r"\b(?:dry|uncooked)\b", re.IGNORECASE)
+_PREPARED_RE = re.compile(r"\b(?:canned|cooked|drained)\b", re.IGNORECASE)
+
+
+def split_dry_unit(unit: str) -> tuple[str, bool]:
+    """Separate a dry/uncooked qualifier from a unit: "cups dry" -> ("cup", True)."""
+    base = _DRY_WORD_RE.sub(" ", unit or "")
+    if base == (unit or ""):
+        return normalize_unit(unit), False
+    base = " ".join(re.sub(r"[(),]", " ", base).split())
+    return (normalize_unit(base), True) if base else (normalize_unit(unit), False)
 
 
 def infer_store_section(ingredient_name: str, category: str = "other") -> str:
@@ -138,6 +152,14 @@ def compute_deterministic_items(batch: PrepBatch, prefs: dict) -> list[dict[str,
                     "source_recipes": ["Prep session"],
                 }
     else:
+        # Dry and canned/cooked amounts aren't interchangeable, so keep those separate.
+        prepared_names = {
+            _normalize_ingredient_name(ri.ingredient.canonical_name)
+            for meal in batch.meals
+            if meal.recipe
+            for ri in meal.recipe.recipe_ingredients
+            if not ri.is_optional and _PREPARED_RE.search(f"{ri.unit or ''} {ri.prep_note or ''}")
+        }
         for meal in batch.meals:
             if not meal.recipe:
                 continue
@@ -151,10 +173,14 @@ def compute_deterministic_items(batch: PrepBatch, prefs: dict) -> list[dict[str,
                 name = _normalize_ingredient_name(ri.ingredient.canonical_name)
                 if not name or name in pantry_set or _singularize_phrase(name) in pantry_set:
                     continue
-                unit = normalize_unit(ri.unit)
+                note = (ri.prep_note or "").strip()
+                unit, is_dry = split_dry_unit(ri.unit)
+                if is_dry and name in prepared_names:
+                    unit = normalize_unit(ri.unit)
+                elif is_dry and not _DRY_WORD_RE.search(note):
+                    note = f"dry, {note}" if note else "dry"
                 key = (name, unit)
                 qty = float(ri.quantity) * scale
-                note = (ri.prep_note or "").strip()
 
                 if key in aggregated:
                     aggregated[key]["quantity"] += qty

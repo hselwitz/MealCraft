@@ -266,11 +266,14 @@ async def generate_recipe(
     llm: LLMClient = Depends(get_llm_client),
 ):
     """Generate a new recipe. Supports SSE streaming via Accept: text/event-stream."""
+    from app.services.planner import PlannerService, meal_calorie_target
+
     accept = request.headers.get("accept", "")
     constraints = {
         "target_servings": body.target_servings,
         "max_difficulty": body.max_difficulty,
         "dietary_restrictions": body.dietary_restrictions,
+        "calorie_target": meal_calorie_target(body.daily_calorie_target),
     }
 
     if "text/event-stream" in accept:
@@ -292,8 +295,6 @@ async def generate_recipe(
         )
 
     # Non-streaming: generate and save
-    from app.services.planner import PlannerService
-
     planner = PlannerService(db, llm)
     recipe = await planner._generate_and_save_recipe(body.concept, constraints)
 

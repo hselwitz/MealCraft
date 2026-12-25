@@ -1,3 +1,6 @@
+from typing import Literal
+
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,8 +10,8 @@ class Settings(BaseSettings):
     openrouter_image_model: str = "google/gemini-2.5-flash-image"
     art_dir: str = "./data/art"
     database_url: str = "sqlite+aiosqlite:///./data/mealcraft.db"
-    calorie_target: int = 2500
-    max_difficulty: str = "medium"
+    calorie_target: int = Field(default=2500, ge=800, le=6000)
+    max_difficulty: Literal["easy", "medium", "hard"] = "medium"
     log_level: str = "INFO"
     cors_origins: str = (
         "http://localhost:5173,http://127.0.0.1:5173,"
@@ -16,6 +19,11 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("max_difficulty", mode="before")
+    @classmethod
+    def normalize_difficulty(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
 
     @property
     def cors_origin_list(self) -> list[str]:

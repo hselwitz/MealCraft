@@ -1,6 +1,10 @@
 """Run with: python -m unittest discover -s tests -v (from backend)."""
 import json
+import os
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
@@ -222,6 +226,24 @@ class OpenRouterTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(len(calls), 2)
         self.assertEqual(result.tasks[0].task_name, "Cook rice")
+
+
+class EnvironmentDefaultsTests(unittest.TestCase):
+    def _run(self, **env):
+        code = "from app.routers.settings import DEFAULT_SETTINGS as d; print(d['calorieTarget'], d['maxDifficulty'])"
+        return subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, env={**os.environ, **env},
+            cwd=Path(__file__).resolve().parent.parent,
+        )
+
+    def test_environment_sets_preference_defaults(self):
+        result = self._run(CALORIE_TARGET="1900", MAX_DIFFICULTY="Easy")
+        self.assertEqual(result.stdout.strip(), "1900 easy", result.stderr)
+
+    def test_invalid_difficulty_is_reported(self):
+        result = self._run(MAX_DIFFICULTY="impossible")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("max_difficulty", result.stderr)
 
 
 class SettingsTests(unittest.IsolatedAsyncioTestCase):

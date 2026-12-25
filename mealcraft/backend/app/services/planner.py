@@ -31,7 +31,8 @@ _MEAL_CALORIE_FRACTION: dict[str, float] = {
 }
 
 
-def _meal_calorie_target(daily_target: int | None, meal_type: str) -> int | None:
+def meal_calorie_target(daily_target: int | None, meal_type: str = "") -> int | None:
+    """Per-serving share of the daily target; about a third when the meal type is unknown."""
     if not daily_target:
         return None
     fraction = _MEAL_CALORIE_FRACTION.get(meal_type, 0.33)
@@ -101,7 +102,7 @@ class PlannerService:
             db_slot = slot_map[(slot_plan.date, slot_plan.meal_type)]
             constraints = {
                 "target_servings": float(db_slot.servings),
-                "calorie_target": _meal_calorie_target(plan.calorie_target, slot_plan.meal_type),
+                "calorie_target": meal_calorie_target(plan.calorie_target, slot_plan.meal_type),
                 "dietary_restrictions": preferences.get("dietary_restrictions", []),
                 "prefer_store_bought": preferences.get("prefer_store_bought", True),
             }
@@ -135,7 +136,7 @@ class PlannerService:
         """Regenerate recipe for a single slot."""
         constraints = {
             "target_servings": float(slot.servings),
-            "calorie_target": _meal_calorie_target(plan.calorie_target, slot.meal_type),
+            "calorie_target": meal_calorie_target(plan.calorie_target, slot.meal_type),
             "max_difficulty": preferences.get("max_difficulty", "medium"),
             "dietary_restrictions": preferences.get("dietary_restrictions", []),
         }

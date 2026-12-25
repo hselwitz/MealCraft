@@ -100,8 +100,15 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.llm.constraints["target_servings"], 1)
         self.assertEqual(self.llm.constraints["cooking_mode"], "dinner")
         self.assertEqual(self.llm.constraints["dietary_restrictions"], ["no dairy"])
+        self.assertEqual(self.llm.constraints["calorie_target"], 825)
         self.assertEqual(self.http.get("/api/recipes/" + data["id"]).status_code, 200)
         self.assertEqual(self.http.get("/api/recipes").json()[0]["total_time_min"], 55)
+
+    async def test_library_generation_applies_daily_calorie_target(self):
+        for body, expected in (({"daily_calorie_target": 1800}, 594), ({}, None)):
+            response = self.http.post("/api/recipes/generate", json={"concept": "Chicken bowl", **body})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(self.llm.constraints["calorie_target"], expected)
 
     async def test_over_budget_recipe_is_not_saved(self):
         self.llm.output.steps[0].duration_min = 30

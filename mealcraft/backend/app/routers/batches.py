@@ -35,7 +35,7 @@ from app.services.batch_shopping import (
     build_batch_shopping_view,
     consolidate_batch_shopping,
 )
-from app.services.planner import PlannerService
+from app.services.planner import PlannerService, meal_calorie_target
 
 router = APIRouter(prefix="/batches", tags=["batches"])
 logger = logging.getLogger(__name__)
@@ -353,6 +353,7 @@ async def materialize_menu(
                     "target_servings": dish.suggested_servings,
                     "max_difficulty": prefs.get("maxDifficulty", "medium"),
                     "dietary_restrictions": prefs.get("dietaryRestrictions", []),
+                    "calorie_target": meal_calorie_target(prefs.get("calorieTarget")),
                     "shared_menu_context": (
                         f"Part of coordinated prep menu '{body.menu.menu_title}'. "
                         f"Shared prep strategy: {', '.join(body.menu.shared_prep)}. "

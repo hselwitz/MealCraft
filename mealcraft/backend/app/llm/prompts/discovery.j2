@@ -18,6 +18,7 @@ Avoid exact repeats of recently cooked dishes. Introduce a new flavor, topping, 
 ## Preferences
 Dietary restrictions (must obey): {{ settings.dietaryRestrictions | default([]) | tojson }}
 Cuisine preferences: {{ settings.cuisinePreferences | default([]) | tojson }}
+Daily calorie target: {{ settings.calorieTarget | default(2500) }} kcal (soft guide; aim for roughly a third per serving)
 Servings: {{ settings.defaultServings | default(2) }}
 Pantry staples: {{ settings.pantryStaples | default([]) | tojson }}
 
